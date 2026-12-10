@@ -1,0 +1,26 @@
+system,type,status,3d_file,articles_read_from_video,articles_in_3d,what_is_needed
+B002,B fastening method,video only,,0707,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B004,B fastening method,video only,,0270 0275 0276 0390 0622,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B005,B fastening method,video only,,0190 0196 0263 0545 0548,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B006,B fastening method,video only,,0512 0621 0633,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B007,B fastening method,video only,,0105 0511 0513 0515 0520,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B008,B fastening method,video + 3D,B008-005S00-1__2025-09-30__v2.glb,0270 0276 0390 0601 0648,0234 0251 0270 0286 0290 0310 0358 0601 0604 0605 0725 0877 (+KTS plug),Ready: this is the system built so far
+B011,B fastening method,video only,,0105 0523 0566 0614 0633,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B013,B fastening method,video only,,0105 0277 0633,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B015,B fastening method,video only,,0586,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B017,B fastening method,video only,,0606 0609,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B018,B fastening method,video only,,0312 0665 0666 0667 0668 0669,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B019,B fastening method,3D only,B019-001S00-1.glb,,0633 0710 0716 0834 (+ Classic 26x300 boards),No video: the build order has to come from IPEX (or be derived from the 3D tree)
+B020,B fastening method,video only,,0814 0815 0819 0820 0821,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+B021,B fastening method,3D only,B021-101.glb,,0310 0710 (TM200 panels),No video: the build order has to come from IPEX (or be derived from the 3D tree)
+C033,C construction principle,video only,,0234 0238,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+C034,C construction principle,video only,,0225 0234 0251 0286 0290 0482 0725,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+C037,C construction principle,video only,,,,Video file is damaged: upload again. Then find the 3D file
+C043,C construction principle,3D only,C043-002S00-0.glb,,"0227 0234 0310 0863 0864 (whole building shell, window)",No video: the build order has to come from IPEX (or be derived from the 3D tree)
+C046,C construction principle,video only,,0190 0191 0571 0574,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+C047,C construction principle,video only,,0558 0588 0589 0600,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+C061,C construction principle,video only,,0234 0290 0300 0310 0482 0696 0713 0724 0725,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+C086,C construction principle,video only,,0486 0643 0660 0674,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+C087,C construction principle,video only,,0190 0191 0486 0660 0674 0679,,"Find the 3D file (SLDASM to STEP) or export the loose parts as STEP, named by article number"
+C088,C construction principle,3D only,C088-001S00-0.glb,,0234 0268 0310 0835 0873,No video: the build order has to come from IPEX (or be derived from the 3D tree)
+C108,C construction principle,3D only,C108-001S00-0.glb,,0234 0268 0310 0315 0405 0625 0835 0873 0876 (multi-storey),No video: the build order has to come from IPEX (or be derived from the 3D tree)

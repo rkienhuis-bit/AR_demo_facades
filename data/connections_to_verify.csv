@@ -1,0 +1,21 @@
+C_construction,C_ends_with,B_fastening,B_starts_with,why_I_think_they_connect,confidence
+C034,profiles 0225 or 0251,B004,0270 carrier profile on the vertical profile,B004 and B008 both start by placing 0270 profiles; your model B008-005 sits on a C034/C061-type substructure,medium (B008 on C034/C061 is confirmed by your model)
+C034,profiles 0225 or 0251,B008,0270 carrier profile on the vertical profile,B004 and B008 both start by placing 0270 profiles; your model B008-005 sits on a C034/C061-type substructure,medium (B008 on C034/C061 is confirmed by your model)
+C061,profile (T-profile with 0310 screws),B004,0270 carrier profile on the vertical profile,B004 and B008 both start by placing 0270 profiles; your model B008-005 sits on a C034/C061-type substructure,medium (B008 on C034/C061 is confirmed by your model)
+C061,profile (T-profile with 0310 screws),B008,0270 carrier profile on the vertical profile,B004 and B008 both start by placing 0270 profiles; your model B008-005 sits on a C034/C061-type substructure,medium (B008 on C034/C061 is confirmed by your model)
+C033,L/T profiles,B004,0270 carrier profile on the vertical profile,B004 and B008 both start by placing 0270 profiles; your model B008-005 sits on a C034/C061-type substructure,medium (B008 on C034/C061 is confirmed by your model)
+C033,L/T profiles,B008,0270 carrier profile on the vertical profile,B004 and B008 both start by placing 0270 profiles; your model B008-005 sits on a C034/C061-type substructure,medium (B008 on C034/C061 is confirmed by your model)
+C047,L/T profiles,B004,0270 carrier profile on the vertical profile,B004 and B008 both start by placing 0270 profiles; your model B008-005 sits on a C034/C061-type substructure,medium (B008 on C034/C061 is confirmed by your model)
+C047,L/T profiles,B008,0270 carrier profile on the vertical profile,B004 and B008 both start by placing 0270 profiles; your model B008-005 sits on a C034/C061-type substructure,medium (B008 on C034/C061 is confirmed by your model)
+C046,aluminium profiles 0190/0191,B005,0190/0196 Slimline profiles,same article numbers (0190) on both sides,high
+C087,aluminium profiles 0190/0191,B005,0190/0196 Slimline profiles,same article numbers (0190) on both sides,high
+(any),profile with pre-punched holes,B013,profiles with pre-punched holes,"the videos say ""use profiles with pre-punched holes"" but not which C system supplies them",low: needs your confirmation
+(any),profile with pre-punched holes,B015,profiles with pre-punched holes,"the videos say ""use profiles with pre-punched holes"" but not which C system supplies them",low: needs your confirmation
+(any),profile with pre-punched holes,B017,profiles with pre-punched holes,"the videos say ""use profiles with pre-punched holes"" but not which C system supplies them",low: needs your confirmation
+(unknown),(not stated),B006,own clamps/profiles/cassette brackets,the videos start at the cladding level and do not name the substructure,unknown: needs your confirmation
+(unknown),(not stated),B007,own clamps/profiles/cassette brackets,the videos start at the cladding level and do not name the substructure,unknown: needs your confirmation
+(unknown),(not stated),B011,own clamps/profiles/cassette brackets,the videos start at the cladding level and do not name the substructure,unknown: needs your confirmation
+(unknown),(not stated),B018,own clamps/profiles/cassette brackets,the videos start at the cladding level and do not name the substructure,unknown: needs your confirmation
+(unknown),(not stated),B020,own clamps/profiles/cassette brackets,the videos start at the cladding level and do not name the substructure,unknown: needs your confirmation
+(unknown),(not stated),B002,own clamps/profiles/cassette brackets,the videos start at the cladding level and do not name the substructure,unknown: needs your confirmation
+C086,wood battens on U-brackets 0643,(unknown),,wood is a different substructure type; no B video says it fits,unknown

@@ -1,0 +1,43 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IPEX B019 – AR demo</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<style>html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#e9ecf1;color:#1b2430}
+model-viewer{width:100%;height:100%;--poster-color:transparent}
+.top{position:absolute;left:0;right:0;top:0;padding:8px 12px;background:rgba(255,255,255,.92);font-size:13px}
+.top b{font-size:15px}.row{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+button{font:inherit;font-size:14px;padding:8px 14px;border-radius:18px;border:1px solid #0b3a6f;background:#fff;color:#0b3a6f}
+button.on{background:#0b3a6f;color:#fff}
+#ctl{position:absolute;left:0;right:0;bottom:0;padding:10px 12px 18px;background:rgba(255,255,255,.93)}
+#cap{font-size:14px;min-height:36px;margin-bottom:6px}
+#bt{display:flex;gap:8px;align-items:center}#bt button{min-width:46px}#play{flex:0 0 auto;background:#0b3a6f;color:#fff;min-width:84px}
+#sl{flex:1;min-width:60px}
+button[slot=ar-button]{position:absolute;top:92px;right:12px;padding:10px 16px;border:0;border-radius:20px;background:#0b3a6f;color:#fff;font-size:14px}</style></head><body>
+<model-viewer id="mv" src="models/B019.glb" alt="IPEX B019 gevelsysteem" ar ar-modes="webxr scene-viewer quick-look" ar-placement="wall" ar-scale="fixed"
+ camera-controls touch-action="pan-y" animation-name="montage" shadow-intensity="1" environment-image="neutral" interaction-prompt="none">
+<button slot="ar-button" id="arbtn">Bekijk in AR</button>
+<div class="top"><b>B019 – keramische gevelbekleding</b>
+<div class="row"><button id="wall" class="on">Muur</button><button id="floor">Vloer</button><button onclick="location.href='webxr.html'">AR met ruimtebegrip</button></div></div>
+<div id="ctl"><div id="cap">Laden…</div>
+<div id="bt"><button id="prev" aria-label="Vorige stap">◀</button><button id="play">▶ Start</button><button id="next" aria-label="Volgende stap">▶</button>
+<input id="sl" type="range" min="0" max="1" step="0.01" value="1"></div></div>
+</model-viewer>
+<script>
+const mv=document.getElementById('mv'),$=id=>document.getElementById(id);
+let M=null,playing=false;
+const end=i=>i+1<M.steps.length?M.steps[i+1].t:M.duration;
+const cur=t=>{let k=0;M.steps.forEach((s,i)=>{if(t>s.t+0.02)k=i});return k};
+function ui(){const t=mv.currentTime,k=cur(t);$('sl').value=t;$('cap').textContent='Stap '+(k+1)+' van '+M.steps.length+': '+M.steps[k].nl;$('play').textContent=playing?'⏸ Pauze':'▶ Start'}
+function stop(){playing=false;mv.pause();ui()}
+function go(t){mv.pause();playing=false;mv.currentTime=Math.max(0,Math.min(M.duration,t));ui()}
+function tick(){if(!playing)return;if(mv.currentTime>=M.duration-0.05){stop();return}ui();requestAnimationFrame(tick)}
+fetch('models/B019.json').then(r=>r.json()).then(m=>{M=m;$('sl').max=M.duration;if(mv.loaded)init();else mv.addEventListener('load',init)});
+function init(){go(M.duration)}  // begin met het voltooide model, geen autostart
+$('play').onclick=()=>{if(playing){stop();return}if(mv.currentTime>=M.duration-0.1)mv.currentTime=0;playing=true;mv.play({repetitions:1});tick()};
+$('next').onclick=()=>{const k=cur(mv.currentTime);go(mv.currentTime<end(k)-0.05?end(k):end(Math.min(k+1,M.steps.length-1)))};
+$('prev').onclick=()=>{const k=cur(mv.currentTime);go(mv.currentTime>M.steps[k].t+0.05?(k>0?end(k-1):0):(k>1?end(k-2):0))};
+$('sl').oninput=e=>go(+e.target.value);
+function place(p){mv.setAttribute('ar-placement',p);$('wall').classList.toggle('on',p==='wall');$('floor').classList.toggle('on',p==='floor')}
+$('wall').onclick=()=>place('wall');$('floor').onclick=()=>place('floor');
+// iOS Quick Look kan geen animatie afspelen: toon daar de eindstand
+$('arbtn').addEventListener('pointerdown',()=>{const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(ios&&M)go(M.duration)});
+</script></body></html>

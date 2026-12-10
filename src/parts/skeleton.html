@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Façade explorer</title>
+<style>
+:root{--bg:#e8ecf0;--panel:#fff;--ink:#16202b;--mute:#5d6b79;--line:#cfd6dd;--acc:#1f4fd8;--accink:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11161c;--panel:#1a212a;--ink:#e7ebef;--mute:#94a1ae;--line:#2c3643;--acc:#7da3ff;--accink:#0d1420}}
+:root[data-theme="dark"]{--bg:#11161c;--panel:#1a212a;--ink:#e7ebef;--mute:#94a1ae;--line:#2c3643;--acc:#7da3ff;--accink:#0d1420}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{height:100%;display:grid;grid-template-columns:1fr 350px;grid-template-rows:100%}
+#view{position:relative;min-height:0;overflow:hidden;touch-action:none}
+#view canvas{display:block;width:100%;height:100%}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:20px;overflow:auto;display:flex;flex-direction:column;gap:18px}
+h1{font-size:20px;margin:0;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:2px 0 0;font-size:13px}
+h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button,.link{font:inherit;font-size:14px;padding:6px 11px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.link:hover{border-color:var(--acc)}
+button:focus-visible,input:focus-visible,.link:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.link.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=color]{width:38px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+#info{border:1px solid var(--line);border-radius:8px;padding:14px;min-height:110px;margin-bottom:8px}
+#info b{font-size:16px}
+#leg{max-height:190px;overflow:auto}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.mute{color:var(--mute);font-size:13px}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+select{font:inherit;font-size:14px;padding:5px 6px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px}
+#cap{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));left:16px;max-width:calc(100% - 32px);display:flex;align-items:center;gap:12px;background:#0b3a78;color:#fff;font:600 17px/1.25 Georgia,"Times New Roman",serif;padding:8px 22px 8px 8px;border-radius:999px;opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s;pointer-events:none;z-index:3}
+#cap.on{opacity:1;transform:none}
+#cap b{flex:none;width:34px;height:34px;border-radius:50%;background:#fff;color:#0b3a78;display:grid;place-items:center;font:700 16px/1 system-ui,sans-serif}
+#ring{position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;pointer-events:none;opacity:0;z-index:3}
+#ring circle{fill:none;stroke-width:3}#ring .bg{stroke:var(--line)}
+#ring .fg{stroke:var(--acc);stroke-dasharray:88;stroke-dashoffset:88;transform:rotate(-90deg);transform-origin:50% 50%}
+#ring.go{opacity:1}#ring.go .fg{animation:ringgo .85s linear forwards}
+@keyframes ringgo{from{stroke-dashoffset:88}to{stroke-dashoffset:0}}
+#card{position:absolute;z-index:4;width:290px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.22);display:none;font-size:14px}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);padding:24px;text-align:center}
+@media(max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:55% 45%}aside{border-left:0;border-top:1px solid var(--line)}}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+#hint{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--mute);display:none;z-index:3}
+body{display:flex;flex-direction:column}
+.tabs{display:flex;gap:4px;padding:8px 12px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;padding:8px 14px;font-weight:600;background:transparent}
+.tabs button[aria-selected=true]{border-bottom-color:var(--acc);color:var(--acc)}
+.pane{flex:1;min-height:0;min-width:0}.pane[hidden]{display:none}.pane>.app{height:100%}
+#tabcalc{overflow:auto}
+.cwrap{max-width:1100px;margin:0 auto;padding:20px;display:grid;gap:18px}
+.cbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.cbox h2{font-size:14px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.dim{display:flex;gap:28px;flex-wrap:wrap}.dim div{min-width:110px}.dim b{display:block;font-size:22px}
+table.bom{width:100%;border-collapse:collapse;font-size:14px}.bom th,.bom td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.bom th{color:var(--mute);font-weight:600}.bom .n{text-align:right}
+.cframe{width:100%;height:640px;border:1px solid var(--line);border-radius:8px;background:#fff}
+details.cbox summary{cursor:pointer;font-weight:600}
+
+.rcgrid{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:20px}
+@media(max-width:860px){.rcgrid{grid-template-columns:1fr}}
+.rcin .fr{display:grid;grid-template-columns:1fr 175px 46px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.rcin input[type=number],.rcin select{width:100%;font:inherit;font-size:14px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.wtag{font-size:13px;padding:6px 10px;border-radius:6px;margin-bottom:8px;border:1px solid var(--line)}.wtag.err{border-color:#c0392b}.wtag.warn{border-color:#d68910}
+</style>
+</head>
+<body>
+<nav class="tabs" role="tablist"><button role="tab" id="t3d" aria-selected="true" data-tab="3d"></button><button role="tab" id="tcalc" aria-selected="false" data-tab="calc"></button></nav>
+<div id="tab3d" class="pane"><div class="app">
+<div id="view"><div id="msg">…</div><div id="cap"><b id="cn"></b><span id="ct"></span></div><div id="hint"></div><svg id="ring" viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="14"/><circle class="fg" cx="18" cy="18" r="14"/></svg><div id="card" role="tooltip"></div></div>
+<aside>
+<div class="top"><div><h1 data-i="title"></h1><p class="sub" id="sub"></p><p class="mute" id="sysdesc" style="margin:6px 0 0;font-size:12px"></p><p class="mute" id="draftnote" style="margin:4px 0 0;font-size:12px"></p></div><select id="sys" aria-label="System"></select><select id="lang" aria-label="Language"><option value="en">EN</option><option value="nl">NL</option><option value="de">DE</option></select></div>
+<div><h2 data-i="h_anim"></h2><div class="row"><button id="bp" class="pri"></button><button id="bpv" title="‹" aria-label="Previous step">‹</button><button id="bn" title="›" aria-label="Next step">›</button><button id="bx" style="display:none" data-i="stop"></button><select id="sp" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div><input id="bs" type="range" min="0" max="10" value="10" aria-label="Build step" style="margin:8px 0 2px"><span id="bl" class="mute"></span></div>
+<div><h2 data-i="h_ex"></h2><input id="ex" type="range" min="0" max="250" value="0" aria-label="Explode"></div>
+<div><h2 data-i="h_view"></h2><div class="row"><button data-v="iso" data-i="iso"></button><button data-v="front" data-i="front"></button><button data-v="side" data-i="side"></button><button data-v="top" data-i="top"></button><button id="rot" data-i="rot"></button><button id="wk"></button></div></div>
+<div><h2 data-i="h_sel"></h2><div id="info"></div><div class="row"><button id="hd" data-i="hide"></button><button id="iso" data-i="isolate"></button><button id="sa" data-i="showall"></button></div></div>
+<div><h2 data-i="h_coat"></h2><p class="mute" style="margin:0 0 8px"><span data-i="coat_txt"></span> <button id="out" style="padding:2px 8px"></button></p><div class="row"><input type="color" id="col" value="#2f5d50" aria-label="Color"><button id="cs" data-i="coat_sel"></button><button id="ca" data-i="coat_all"></button><button id="rs" data-i="reset"></button></div></div>
+<div><h2 data-i="h_look"></h2><div class="row"><span class="mute" data-i="panel_f"></span><select id="pf"></select></div><div class="row" style="margin-top:6px"><span class="mute" data-i="in_f"></span><select id="inf"></select></div><label class="row mute" style="margin-top:8px;gap:6px"><input type="checkbox" id="bad"><span data-i="chk_bad"></span></label><p class="mute" id="badnote" style="margin:2px 0 0;font-size:12px"></p></div>
+<div><h2 data-i="h_leg"></h2><div id="leg" class="row"></div></div>
+</aside>
+</div></div>
+<div id="tabcalc" class="pane" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+__ENGINE__</script>
+<script>
+__CALC__</script>
+</body>
+</html>

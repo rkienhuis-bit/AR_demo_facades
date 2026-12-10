@@ -1,0 +1,7 @@
+GitHub Pages (gratis, https):
+1. Maak een nieuwe repository op github.com (bijv. "ipex-ar").
+2. Upload de INHOUD van deze map (index.html, webxr.html, models/, .nojekyll) naar de hoofdmap van de repository.
+3. Settings > Pages > Source: "Deploy from a branch", branch main, map / (root). Wacht 1-2 minuten.
+4. Open op je OnePlus 12 in Chrome: https://<jouw-naam>.github.io/ipex-ar/webxr.html
+QR-code maken: python3 make_qr.py https://<jouw-naam>.github.io/ipex-ar/  (of een online QR-generator)
+Let op: de repository en dus de modellen zijn openbaar bij een gratis account.

@@ -3,11 +3,24 @@
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
 <style>html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#e9ecf1;color:#1b2430}
 model-viewer{width:100%;height:100%;--poster-color:transparent}
-.bar{position:fixed;left:0;right:0;top:0;padding:10px 14px;background:rgba(255,255,255,.9);font-size:14px;z-index:2}
-.bar b{font-size:15px}
-button[slot=ar-button]{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);padding:14px 22px;border:0;border-radius:28px;background:#0b3a6f;color:#fff;font-size:16px}
-.note{position:fixed;bottom:84px;left:0;right:0;text-align:center;font-size:12px;color:#445}</style></head><body>
-<div class="bar"><b>B019 – keramische gevelbekleding</b><br>Sleep om te draaien. Tik op <i>Bekijk in AR</i> om het model op ware grootte (2,7 m) in de ruimte te zetten en eromheen te lopen.</div>
-<model-viewer src="models/B019.glb" alt="IPEX B019 gevelsysteem" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1" environment-image="neutral" interaction-prompt="none">
-<button slot="ar-button">Bekijk in AR</button></model-viewer>
-<div class="note">Eindsituatie, ware grootte. AR werkt via https op een telefoon of tablet.</div></body></html>
+.bar{position:fixed;left:0;right:0;top:0;padding:8px 12px;background:rgba(255,255,255,.92);font-size:13px;z-index:2}
+.bar b{font-size:15px}.row{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.row button,.row label{font-size:13px;padding:6px 12px;border-radius:16px;border:1px solid #0b3a6f;background:#fff;color:#0b3a6f}
+.row .on{background:#0b3a6f;color:#fff}
+button[slot=ar-button]{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);padding:14px 22px;border:0;border-radius:28px;background:#0b3a6f;color:#fff;font-size:16px}</style></head><body>
+<div class="bar"><b>B019 – keramische gevelbekleding</b><br>
+<span id="hint">Sleep om te draaien. Kies eerst <i>Muur</i> of <i>Vloer</i>, tik dan op <i>Bekijk in AR</i>.</span>
+<div class="row"><button id="wall" class="on">Muur</button><button id="floor">Vloer</button><button id="replay">Opnieuw afspelen</button></div></div>
+<model-viewer id="mv" src="models/B019.glb" alt="IPEX B019 gevelsysteem" ar ar-modes="webxr scene-viewer quick-look" ar-placement="wall" ar-scale="fixed"
+ camera-controls touch-action="pan-y" autoplay animation-name="montage" shadow-intensity="1" environment-image="neutral" interaction-prompt="none">
+<button slot="ar-button" id="arbtn">Bekijk in AR</button></model-viewer>
+<script>
+const mv=document.getElementById('mv'),wall=document.getElementById('wall'),floor=document.getElementById('floor');
+function place(p){mv.setAttribute('ar-placement',p);wall.classList.toggle('on',p==='wall');floor.classList.toggle('on',p==='floor')}
+wall.onclick=()=>place('wall');floor.onclick=()=>place('floor');
+document.getElementById('replay').onclick=()=>{mv.currentTime=0;mv.play()};
+// iOS Quick Look kan geen animatie afspelen: toon daar de eindstand
+document.getElementById('arbtn').addEventListener('pointerdown',()=>{
+ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(ios){mv.pause();mv.currentTime=Math.max(0,mv.duration-0.2)}});
+</script></body></html>

@@ -10,7 +10,7 @@ canvas{display:block}#ov{position:fixed;inset:0;pointer-events:none}
 #bot{position:absolute;left:0;right:0;bottom:0;padding:12px;display:flex;gap:8px;justify-content:center}
 #ctl{position:absolute;left:0;right:0;bottom:70px;display:none;flex-direction:column;align-items:center;gap:6px}#ctl .r{display:flex;gap:6px}#ctl button{padding:9px 14px;font-size:16px;min-width:46px;border-radius:14px}#sc{align-self:center;font-size:13px;background:rgba(255,255,255,.92);padding:6px 10px;border-radius:12px}
 button{font:inherit;font-size:15px;padding:11px 20px;border-radius:22px;border:0;background:#0b3a6f;color:#fff}button.alt{background:#fff;color:#0b3a6f;border:1px solid #0b3a6f}</style></head><body>
-<div id="ov"><pre id="dbg"></pre><div id="top"><b>B019 – AR met ruimtebegrip</b><div id="chips"></div></div><div id="msg">Laden…</div>
+<div id="ov"><pre id="dbg"></pre><div id="top"><b>B019 – AR met ruimtebegrip</b><div id="chips"></div><button id="mode" class="alt" style="font-size:12px;padding:5px 10px;margin-top:5px">Modus</button></div><div id="msg">Laden…</div>
 <div id="ctl"><div id="sc">Schaal ×1,00</div>
 <div class="r"><button id="sm">−</button><button id="s1">1:1</button><button id="sp">+</button><button id="rl">↺</button><button id="rr">↻</button></div>
 <div class="r"><button id="mL">←</button><button id="mU">↑</button><button id="mD">↓</button><button id="mR">→</button><button id="mB">◂ in</button><button id="mF">uit ▸</button></div></div>
@@ -70,7 +70,11 @@ async function boot(sz){
  else{msg('Deze browser of dit toestel ondersteunt geen WebXR-AR (op iPhone: gebruik de eerste demo). Hieronder een voorbeeld van het model.');preview()}
 }
 function preview(){S.add(model);model.position.set(0,-1.35,-4);cam.position.set(0,0,0);R.setAnimationLoop(()=>{model.rotation.y+=.004;R.render(S,cam)})}
-async function mkHit(s,sp,ray){for(const et of [['plane','point','mesh'],['plane','point'],null]){try{const o={space:sp};if(ray)o.offsetRay=ray;if(et)o.entityTypes=et;const r=await s.requestHitTestSource(o);if(!mkHit.done){mkHit.done=1;log('hit-test types: '+(et?et.join('+'):'standaard'))}return r}catch(e){}}return null}
+let modeI=0;const MODES=[['plane','point'],['point'],['plane'],['plane','point','mesh']];
+async function mkHit(s,sp,ray){const et=MODES[modeI];try{const o={space:sp,entityTypes:et};if(ray)o.offsetRay=ray;return await s.requestHitTestSource(o)}catch(e){if(!mkHit.err){mkHit.err=1;log('hit-test '+et.join('+')+' niet mogelijk: '+(e.message||e.name))}return null}}
+async function rebuildHits(s){try{if(hitSrc)hitSrc.cancel();grid.forEach(g=>g.cancel())}catch(e){}mkHit.err=0;hitSrc=await mkHit(s,viewerSp,null);grid=[];
+ for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const g=await mkHit(s,viewerSp,new XRRay(new DOMPointReadOnly(0,0,0,1),new DOMPointReadOnly(i*.27,j*.33,-1,0)));if(g)grid.push(g)}
+ log('hit-test '+MODES[modeI].join('+')+': midden '+(hitSrc?'ok':'NEE')+', raster '+grid.length+'/25');$('mode').textContent='Modus: '+MODES[modeI].join('+')}
 async function openSession(){const dom={domOverlay:{root:$('ov')}};
  const tries=[{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','anchors','plane-detection','depth-sensing','mesh-detection','light-estimation','local-floor'],...dom,depthSensing:{usagePreference:['cpu-optimized','gpu-optimized'],dataFormatPreference:['luminance-alpha','float32']}},
  {requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','anchors','plane-detection','local-floor'],...dom},{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],...dom},{requiredFeatures:['hit-test']}];
@@ -79,13 +83,13 @@ async function openSession(){const dom={domOverlay:{root:$('ov')}};
 async function startAR(){
  const s=await openSession();
  session=s;R.xr.setReferenceSpaceType('local');await R.xr.setSession(s);refSp=R.xr.getReferenceSpace();
- viewerSp=await s.requestReferenceSpace('viewer');hitSrc=await mkHit(s,viewerSp,null);
- grid=[];for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const g=await mkHit(s,viewerSp,new XRRay(new DOMPointReadOnly(0,0,0,1),new DOMPointReadOnly(i*.19,j*.25,-1,0)));if(g)grid.push(g)}
+ viewerSp=await s.requestReferenceSpace('viewer');await rebuildHits(s);
  const en=s.enabledFeatures||[];log('features: '+en.join(',')+' | raster '+grid.length+' stralen');['hit-test','anchors','plane-detection','depth-sensing','mesh-detection'].forEach(f=>chip({'hit-test':'Richten','anchors':'Vast anker','plane-detection':'Vlakken','depth-sensing':'Diepte','mesh-detection':'Ruimtemodel'}[f],en.includes(f)));
  $('start').style.display='none';$('ov').addEventListener('beforexrselect',e=>e.preventDefault());
  s.addEventListener('select',place);s.addEventListener('end',()=>{session=null;hitSrc=null;reticle.visible=false;msg('AR beëindigd.');$('start').style.display=''});
  msg('Richt op een muur of de vloer. Groen = plek gevonden. Tik om te plaatsen.');R.setAnimationLoop(frame);log('render-lus gestart')}
 $('start').onclick=async()=>{try{await startAR()}catch(e){log('FOUT: '+(e.message||e));msg('Fout bij starten: '+(e.message||e))}};
+$('mode').onclick=async()=>{modeI=(modeI+1)%MODES.length;if(session)await rebuildHits(session)};
 $('reset').onclick=()=>{placed=false;anchor=null;$('ctl').style.display='none';if(model)S.remove(model);$('reset').style.display='none';msg('Richt op een muur of de vloer en tik om te plaatsen.')};
 // houding van het model: buitenzijde (-z in het model) naar de kamer, boven = omhoog
 function orient(pos,nrm,camPos){const up=new THREE.Vector3(0,1,0),n=nrm.clone().normalize(),y=new THREE.Vector3(),z=new THREE.Vector3();
@@ -100,7 +104,8 @@ async function place(){if(placed||!lastM||!model)return;const m=new THREE.Matrix
 let errN=0;function frame(t,f){try{frame2(t,f)}catch(e){if(errN++<4)log('frame-fout: '+(e.message||e)+' @'+((e.stack||'').split('\n')[1]||'').trim().slice(-60))}}
 function frame2(t,f){if(!f)return;camPos.setFromMatrixPosition(R.xr.getCamera().matrixWorld);
  if(pendAnchor&&f.createAnchor){const pm=pendAnchor.m;pendAnchor=null;const pp=new THREE.Vector3(),qq=new THREE.Quaternion(),ss=new THREE.Vector3();pm.decompose(pp,qq,ss);f.createAnchor(new XRRigidTransform({x:pp.x,y:pp.y,z:pp.z},{x:qq.x,y:qq.y,z:qq.z,w:qq.w}),refSp).then(a=>{anchor=a;chip('Vast anker',true);log('anker aangemaakt')}).catch(e=>log('anker mislukt: '+(e.message||e)))}
- frames++;if(t-lastLog>2000){lastLog=t;let gh=0;for(const g of grid){if(f.getHitTestResults(g).length)gh++}log('frames '+frames+' | raster-treffers '+gh+'/'+grid.length+' | middenpunt '+(hitSrc&&f.getHitTestResults(hitSrc).length?'ja':'nee')+' | vlakken '+(f.detectedPlanes?f.detectedPlanes.size:'n.v.t.'))}
+ frames++;if(t-lastLog>2000){lastLog=t;let gh=0;for(const g of grid){if(f.getHitTestResults(g).length)gh++}let tr='?',dp='n.v.t.';try{const vp=f.getViewerPose(refSp);tr=vp?(vp.emulatedPosition?'EMULATED':'ok'):'GEEN pose';if(vp&&f.session.depthUsage){const di=f.getDepthInformation(vp.views[0]);dp=di?di.width+'x'+di.height:'nee'}}catch(e){dp='fout '+(e.message||e).toString().slice(0,30)}
+ log('fr '+frames+' | raster '+gh+'/'+grid.length+' | midden '+(hitSrc&&f.getHitTestResults(hitSrc).length?'ja':'nee')+' | vlakken '+(f.detectedPlanes?f.detectedPlanes.size:'n.v.t.')+' | tracking '+tr+' | diepte '+dp)}
  if(!placed){for(const g of grid){const r=f.getHitTestResults(g);if(r.length){const q=r[0].getPose(refSp);if(q){_m.fromArray(q.transform.matrix);_v.setFromMatrixPosition(_m);_n.set(0,1,0).transformDirection(_m);addPt(_v,_n)}}}}
  dots.visible=!placed;
  if(!placed&&hitSrc){const h=f.getHitTestResults(hitSrc);if(h.length){const p=h[0].getPose(refSp);if(p){reticle.visible=true;reticle.matrix.fromArray(p.transform.matrix);lastM=Array.from(p.transform.matrix);lastHit=h[0];const n=new THREE.Vector3(0,1,0).transformDirection(reticle.matrix);nSm.lerp(n,.25).normalize();addPt(new THREE.Vector3().setFromMatrixPosition(reticle.matrix),n);scan(f,new THREE.Vector3().setFromMatrixPosition(reticle.matrix));msg(wallN?'Muur herkend ('+wallCnt+' punten). Tik om te plaatsen.':planar?(Math.abs(fitN.y)>.85?'Vloer of tafel gevonden. Tik om te plaatsen, of richt op een muur.':'Schuin vlak, richt recht op de muur.'):'Beweeg rustig en richt op de muur ('+wallCnt+' punten).');reticle.material.color.set(Math.abs(n.y)<.6?0x2a6fdb:0x1f8a4c)}}else{reticle.visible=false;lastHit=null}}

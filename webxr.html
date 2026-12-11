@@ -27,7 +27,7 @@ S.add(new THREE.HemisphereLight(0xffffff,0x8d97a6,1.6));const dl=new THREE.Direc
 let model=null,mixer=null,placed=false,anchor=null,offset=new THREE.Matrix4(),baseWorld=new THREE.Matrix4();
 const U={x:0,y:0,z:0,yaw:0,s:1};
 const uM=()=>new THREE.Matrix4().compose(new THREE.Vector3(U.x,U.y,U.z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),U.yaw),new THREE.Vector3(U.s,U.s,U.s));
-function upd(){$('sc').textContent='Schaal ×'+U.s.toFixed(2).replace('.',',');if(placed&&!anchor)model.matrix.copy(baseWorld).multiply(uM())}
+function upd(){$('sc').textContent='Schaal ×'+U.s.toFixed(2).replace('.',',');}
 function rep(id,fn){const b=$(id);let iv=null;const stop=()=>{clearInterval(iv);iv=null};b.addEventListener('pointerdown',e=>{e.preventDefault();fn();iv=setInterval(fn,110)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop))}
 rep('sp',()=>{U.s=Math.min(20,U.s*1.04);upd()});rep('sm',()=>{U.s=Math.max(.2,U.s/1.04);upd()});$('s1').onclick=()=>{U.s=1;upd()};
 rep('rl',()=>{U.yaw+=.03;upd()});rep('rr',()=>{U.yaw-=.03;upd()});
@@ -86,21 +86,30 @@ async function startAR(){
  viewerSp=await s.requestReferenceSpace('viewer');await rebuildHits(s);
  const en=s.enabledFeatures||[];log('features: '+en.join(',')+' | raster '+grid.length+' stralen');['hit-test','anchors','plane-detection','depth-sensing','mesh-detection'].forEach(f=>chip({'hit-test':'Richten','anchors':'Vast anker','plane-detection':'Vlakken','depth-sensing':'Diepte','mesh-detection':'Ruimtemodel'}[f],en.includes(f)));
  $('start').style.display='none';$('ov').addEventListener('beforexrselect',e=>e.preventDefault());
- s.addEventListener('select',place);s.addEventListener('end',()=>{session=null;hitSrc=null;reticle.visible=false;msg('AR beëindigd.');$('start').style.display=''});
+ s.addEventListener('select',()=>{if(!placed)placeReq=true});s.addEventListener('end',()=>{session=null;hitSrc=null;reticle.visible=false;msg('AR beëindigd.');$('start').style.display=''});
  msg('Richt op een muur of de vloer. Groen = plek gevonden. Tik om te plaatsen.');R.setAnimationLoop(frame);log('render-lus gestart')}
 $('start').onclick=async()=>{try{await startAR()}catch(e){log('FOUT: '+(e.message||e));msg('Fout bij starten: '+(e.message||e))}};
 $('mode').onclick=async()=>{modeI=(modeI+1)%MODES.length;if(session)await rebuildHits(session)};
-$('reset').onclick=()=>{placed=false;anchor=null;$('ctl').style.display='none';if(model)S.remove(model);$('reset').style.display='none';msg('Richt op een muur of de vloer en tik om te plaatsen.')};
+$('reset').onclick=()=>{placed=false;anchor=null;hasAnchorM=false;smInit=false;$('ctl').style.display='none';if(model)S.remove(model);$('reset').style.display='none';msg('Richt op een muur of de vloer en tik om te plaatsen.')};
 // houding van het model: buitenzijde (-z in het model) naar de kamer, boven = omhoog
 function orient(pos,nrm,camPos){const up=new THREE.Vector3(0,1,0),n=nrm.clone().normalize(),y=new THREE.Vector3(),z=new THREE.Vector3();
  if(Math.abs(n.dot(up))<.6){y.copy(up).addScaledVector(n,-up.dot(n)).normalize();z.copy(n).negate()}   // muur
  else{y.copy(up);z.subVectors(camPos,pos);z.y=0;z.normalize().negate()}                                // vloer: voorkant naar jou
  const x=new THREE.Vector3().crossVectors(y,z).normalize();return new THREE.Matrix4().makeBasis(x,y,z).setPosition(pos)}
-async function place(){if(placed||!lastM||!model)return;const m=new THREE.Matrix4().fromArray(lastM);
- const pos=new THREE.Vector3().setFromMatrixPosition(m),nrm=snapN(wallN?wallN:(planar?fitN:nSm)),cp=new THREE.Vector3().setFromMatrixPosition(R.xr.getCamera().matrixWorld);
- const world=orient(pos,nrm,cp);model.matrixAutoUpdate=false;baseWorld.copy(world);Object.assign(U,{x:0,y:0,z:0,yaw:0,s:1});model.matrix.copy(world);$('ctl').style.display='flex';upd();model.matrixWorldNeedsUpdate=true;S.add(model);placed=true;
+let placeReq=false,anchorType='',hasAnchorM=false,smInit=false;const lastAnchorM=new THREE.Matrix4(),sp=new THREE.Vector3(),sq=new THREE.Quaternion(),ss=new THREE.Vector3(1,1,1),_tp=new THREE.Vector3(),_tq=new THREE.Quaternion(),_ts=new THREE.Vector3();
+function smoothSet(M){M.decompose(_tp,_tq,_ts);if(!smInit){sp.copy(_tp);sq.copy(_tq);ss.copy(_ts);smInit=true}else{sp.lerp(_tp,.35);sq.slerp(_tq,.35);ss.lerp(_ts,.35)}model.matrix.compose(sp,sq,ss)}
+function doPlace(f){if(placed||!model)return;if(!lastM||!lastHit){msg('Geen treffpunt op dit moment, richt opnieuw en tik nog eens.');return}const m=new THREE.Matrix4().fromArray(lastM);
+ const pos=new THREE.Vector3().setFromMatrixPosition(m),nrm=snapN(wallN?wallN:(planar?fitN:nSm)),cp=camPos.clone();
+ const world=orient(pos,nrm,cp);model.matrixAutoUpdate=false;baseWorld.copy(world);Object.assign(U,{x:0,y:0,z:0,yaw:0,s:1});smInit=false;hasAnchorM=false;anchor=null;anchorType='';
+ model.matrix.copy(world);$('ctl').style.display='flex';upd();model.matrixWorldNeedsUpdate=true;S.add(model);placed=true;
  const isWall=Math.abs(nrm.y)<.6;msg((isWall?'Op de muur':'Op de vloer')+' geplaatst. Loop er rustig omheen.');$('reset').style.display='';
- offset=m.clone().invert().multiply(world);pendAnchor={m:m.clone()}}
+ offset=m.clone().invert().multiply(world);
+ // twee ankers tegelijk (alleen binnen dit beeld toegestaan): aan het oppervlak (stabielst) en vrij in de ruimte (terugval)
+ let pT=null,pF=null;try{pT=lastHit.createAnchor?lastHit.createAnchor():null}catch(e){}
+ try{const pp=new THREE.Vector3(),qq=new THREE.Quaternion(),s2=new THREE.Vector3();m.decompose(pp,qq,s2);pF=f.createAnchor?f.createAnchor(new XRRigidTransform({x:pp.x,y:pp.y,z:pp.z},{x:qq.x,y:qq.y,z:qq.z,w:qq.w}),refSp):null}catch(e){}
+ const got=(a,type)=>{if(!a||!placed)return;if(type==='ruimte'&&anchor)return;anchor=a;anchorType=type;chip('Vast anker',true);log('anker: aan '+type);msg((isWall?'Op de muur':'Op de vloer')+' geplaatst, vast aan het '+type+'. Loop er rustig omheen.')};
+ if(pT)Promise.resolve(pT).then(a=>got(a,'oppervlak')).catch(e=>log('oppervlak-anker mislukt: '+(e.message||e)));else log('geen oppervlak-anker mogelijk');
+ if(pF)Promise.resolve(pF).then(a=>got(a,'ruimte')).catch(e=>log('ruimte-anker mislukt: '+(e.message||e)));else log('geen ruimte-anker mogelijk')}
 let errN=0;function frame(t,f){try{frame2(t,f)}catch(e){if(errN++<4)log('frame-fout: '+(e.message||e)+' @'+((e.stack||'').split('\n')[1]||'').trim().slice(-60))}}
 function frame2(t,f){if(!f)return;camPos.setFromMatrixPosition(R.xr.getCamera().matrixWorld);
  if(pendAnchor&&f.createAnchor){const pm=pendAnchor.m;pendAnchor=null;const pp=new THREE.Vector3(),qq=new THREE.Quaternion(),ss=new THREE.Vector3();pm.decompose(pp,qq,ss);f.createAnchor(new XRRigidTransform({x:pp.x,y:pp.y,z:pp.z},{x:qq.x,y:qq.y,z:qq.z,w:qq.w}),refSp).then(a=>{anchor=a;chip('Vast anker',true);log('anker aangemaakt')}).catch(e=>log('anker mislukt: '+(e.message||e)))}
@@ -110,7 +119,8 @@ function frame2(t,f){if(!f)return;camPos.setFromMatrixPosition(R.xr.getCamera().
  dots.visible=!placed;
  if(!placed&&hitSrc){const h=f.getHitTestResults(hitSrc);if(h.length){const p=h[0].getPose(refSp);if(p){reticle.visible=true;reticle.matrix.fromArray(p.transform.matrix);lastM=Array.from(p.transform.matrix);lastHit=h[0];const n=new THREE.Vector3(0,1,0).transformDirection(reticle.matrix);nSm.lerp(n,.25).normalize();addPt(new THREE.Vector3().setFromMatrixPosition(reticle.matrix),n);scan(f,new THREE.Vector3().setFromMatrixPosition(reticle.matrix));msg(wallN?'Muur herkend ('+wallCnt+' punten). Tik om te plaatsen.':planar?(Math.abs(fitN.y)>.85?'Vloer of tafel gevonden. Tik om te plaatsen, of richt op een muur.':'Schuin vlak, richt recht op de muur.'):'Beweeg rustig en richt op de muur ('+wallCnt+' punten).');reticle.material.color.set(Math.abs(n.y)<.6?0x2a6fdb:0x1f8a4c)}}else{reticle.visible=false;lastHit=null}}
  else reticle.visible=false;
- if(placed&&anchor){const p=f.getPose(anchor.anchorSpace,refSp);if(p){model.matrix.fromArray(p.transform.matrix).multiply(offset).multiply(uM())}}
+ if(placeReq){placeReq=false;doPlace(f)}
+ if(placed){let base=null;if(anchor){const p=f.getPose(anchor.anchorSpace,refSp);if(p){lastAnchorM.fromArray(p.transform.matrix);hasAnchorM=true}if(hasAnchorM)base=lastAnchorM.clone().multiply(offset)}if(!base)base=baseWorld.clone();smoothSet(base.multiply(uM()))}
  if(f.detectedPlanes){const seen=new Set();f.detectedPlanes.forEach(pl=>{seen.add(pl);let e=planes.get(pl);if(!e||e.t!==pl.lastChangedTime){if(e)planeGroup.remove(e.g);e={t:pl.lastChangedTime,g:planeMesh(pl)};planes.set(pl,e);planeGroup.add(e.g)}
   const p=f.getPose(pl.planeSpace,refSp);if(p)e.g.matrix.fromArray(p.transform.matrix)});for(const [pl,e] of planes)if(!seen.has(pl)){planeGroup.remove(e.g);planes.delete(pl)}}
  planeGroup.visible=!placed;S.traverse(o=>{if(!o.matrixAutoUpdate)o.matrixWorldNeedsUpdate=true});R.render(S,cam)}

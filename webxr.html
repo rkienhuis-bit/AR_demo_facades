@@ -40,11 +40,12 @@ function chip(n,on){let c=document.getElementById('c_'+n);if(!c){c=document.crea
 const reticle=new THREE.Mesh(new THREE.RingGeometry(.07,.09,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x1f8a4c}));reticle.matrixAutoUpdate=false;reticle.visible=false;S.add(reticle);
 const planes=new Map(),planeGroup=new THREE.Group();S.add(planeGroup);
 // ---- scan: raster van meetstralen, punten blijven staan zodat je ziet wat de telefoon begrijpt
-const NP=700,dots=new THREE.InstancedMesh(new THREE.SphereGeometry(.011,6,4),new THREE.MeshBasicMaterial(),NP);dots.instanceMatrix.setUsage(THREE.DynamicDrawUsage);dots.count=0;dots.frustumCulled=false;S.add(dots);
+const NP=4000,pA=new Float32Array(NP*3),cA=new Float32Array(NP*3),dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(pA,3).setUsage(THREE.DynamicDrawUsage));dg.setAttribute('color',new THREE.BufferAttribute(cA,3).setUsage(THREE.DynamicDrawUsage));dg.setDrawRange(0,0);
+const dots=new THREE.Points(dg,new THREE.PointsMaterial({size:.013,vertexColors:true,sizeAttenuation:true}));dots.frustumCulled=false;S.add(dots);const camPos=new THREE.Vector3(),hc=new THREE.Color();let pendAnchor=null,lastM=null;
 const ring=[];let ri=0;const CW=new THREE.Color(0x2a6fdb),CF=new THREE.Color(0x1f8a4c),CO=new THREE.Color(0xe08a1e);const _m=new THREE.Matrix4(),_v=new THREE.Vector3(),_n=new THREE.Vector3();
 let nSm=new THREE.Vector3(0,1,0),wallN=null,wallCnt=0;const fitN=new THREE.Vector3(0,1,0);
 const snapN=n=>{n=n.clone().normalize();if(Math.abs(n.y)<.3){n.y=0;n.normalize()}else if(Math.abs(n.y)>.85)n.set(0,Math.sign(n.y),0);return n};
-function addPt(p,n){const w=Math.abs(n.y)<.3,f=n.y>.85;const e={p:p.clone(),n:n.clone(),w};ring[ri%NP]=e;_m.makeTranslation(p.x,p.y,p.z);dots.setMatrixAt(ri%NP,_m);dots.setColorAt(ri%NP,w?CW:f?CF:CO);ri++;dots.count=Math.min(ri,NP);dots.instanceMatrix.needsUpdate=true;if(dots.instanceColor)dots.instanceColor.needsUpdate=true}
+function addPt(p,n){const k=ri%NP;ring[k]={p:p.clone(),n:n.clone()};pA[k*3]=p.x;pA[k*3+1]=p.y;pA[k*3+2]=p.z;const d=p.distanceTo(camPos),tt=Math.max(0,Math.min(1,(d-.4)/3.2));hc.setHSL(.68*tt,1,.52);cA[k*3]=hc.r;cA[k*3+1]=hc.g;cA[k*3+2]=hc.b;ri++;dg.setDrawRange(0,Math.min(ri,NP));dg.attributes.position.needsUpdate=true;dg.attributes.color.needsUpdate=true}
 const mul=(C,v)=>new THREE.Vector3(C[0][0]*v.x+C[0][1]*v.y+C[0][2]*v.z,C[1][0]*v.x+C[1][1]*v.y+C[1][2]*v.z,C[2][0]*v.x+C[2][1]*v.y+C[2][2]*v.z);
 function fitPlane(P){const c=new THREE.Vector3();P.forEach(p=>c.add(p));c.multiplyScalar(1/P.length);let xx=0,xy=0,xz=0,yy=0,yz=0,zz=0;const d=new THREE.Vector3();
  P.forEach(p=>{d.subVectors(p,c);xx+=d.x*d.x;xy+=d.x*d.y;xz+=d.x*d.z;yy+=d.y*d.y;yz+=d.y*d.z;zz+=d.z*d.z});const C=[[xx,xy,xz],[xy,yy,yz],[xz,yz,zz]];
@@ -56,7 +57,7 @@ function scan(f,centre){const near=[];for(const e of ring){if(e&&e.p.distanceTo(
  if(near.length<8)return;const fit=fitPlane(near.map(e=>e.p));if(fit.rms>.03||fit.spread<.06)return;planar=true;
  const cp=new THREE.Vector3().setFromMatrixPosition(R.xr.getCamera().matrixWorld);if(fit.n.dot(cp.sub(fit.c))<0)fit.n.negate();fitN.copy(fit.n);
  if(Math.abs(fit.n.y)<.3)wallN=fit.n;
- let k=0;for(const e of ring){if(e&&e.p.distanceTo(centre)<.8){const w=Math.abs(e.p.clone().sub(fit.c).dot(fit.n))<.04;k++;const idx=ring.indexOf(e);dots.setColorAt(idx,w?(Math.abs(fit.n.y)<.3?CW:CF):CO)}}if(dots.instanceColor)dots.instanceColor.needsUpdate=true}
+ }
 function planeMesh(p){const pts=p.polygon,sh=new THREE.Shape(pts.map(q=>new THREE.Vector2(q.x,-q.z)));
  const col=p.orientation==='vertical'?0x2a6fdb:0x888f99,g=new THREE.Group();
  const f=new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}));g.add(f);
@@ -79,7 +80,7 @@ async function startAR(){
  const s=await openSession();
  session=s;R.xr.setReferenceSpaceType('local');await R.xr.setSession(s);refSp=R.xr.getReferenceSpace();
  viewerSp=await s.requestReferenceSpace('viewer');hitSrc=await mkHit(s,viewerSp,null);
- grid=[];for(let i=-2;i<=2;i++)for(let j=-2;j<=3;j++){const g=await mkHit(s,viewerSp,new XRRay(new DOMPointReadOnly(0,0,0,1),new DOMPointReadOnly(i*.28,(j-.5)*.3,-1,0)));if(g)grid.push(g)}
+ grid=[];for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const g=await mkHit(s,viewerSp,new XRRay(new DOMPointReadOnly(0,0,0,1),new DOMPointReadOnly(i*.19,j*.25,-1,0)));if(g)grid.push(g)}
  const en=s.enabledFeatures||[];log('features: '+en.join(',')+' | raster '+grid.length+' stralen');['hit-test','anchors','plane-detection','depth-sensing','mesh-detection'].forEach(f=>chip({'hit-test':'Richten','anchors':'Vast anker','plane-detection':'Vlakken','depth-sensing':'Diepte','mesh-detection':'Ruimtemodel'}[f],en.includes(f)));
  $('start').style.display='none';$('ov').addEventListener('beforexrselect',e=>e.preventDefault());
  s.addEventListener('select',place);s.addEventListener('end',()=>{session=null;hitSrc=null;reticle.visible=false;msg('AR beëindigd.');$('start').style.display=''});
@@ -91,18 +92,18 @@ function orient(pos,nrm,camPos){const up=new THREE.Vector3(0,1,0),n=nrm.clone().
  if(Math.abs(n.dot(up))<.6){y.copy(up).addScaledVector(n,-up.dot(n)).normalize();z.copy(n).negate()}   // muur
  else{y.copy(up);z.subVectors(camPos,pos);z.y=0;z.normalize().negate()}                                // vloer: voorkant naar jou
  const x=new THREE.Vector3().crossVectors(y,z).normalize();return new THREE.Matrix4().makeBasis(x,y,z).setPosition(pos)}
-async function place(){if(placed||!lastHit||!model)return;const m=new THREE.Matrix4().fromArray(lastHit.pose.transform.matrix);
+async function place(){if(placed||!lastM||!model)return;const m=new THREE.Matrix4().fromArray(lastM);
  const pos=new THREE.Vector3().setFromMatrixPosition(m),nrm=snapN(wallN?wallN:(planar?fitN:nSm)),cp=new THREE.Vector3().setFromMatrixPosition(R.xr.getCamera().matrixWorld);
  const world=orient(pos,nrm,cp);model.matrixAutoUpdate=false;baseWorld.copy(world);Object.assign(U,{x:0,y:0,z:0,yaw:0,s:1});model.matrix.copy(world);$('ctl').style.display='flex';upd();model.matrixWorldNeedsUpdate=true;S.add(model);placed=true;
  const isWall=Math.abs(nrm.y)<.6;msg((isWall?'Op de muur':'Op de vloer')+' geplaatst. Loop er rustig omheen.');$('reset').style.display='';
- try{if(lastHit.createAnchor){anchor=await lastHit.createAnchor();offset=m.clone().invert().multiply(world)}}catch(e){anchor=null}
- chip('Vast anker',!!anchor||false)}
+ offset=m.clone().invert().multiply(world);pendAnchor={m:m.clone()}}
 let errN=0;function frame(t,f){try{frame2(t,f)}catch(e){if(errN++<4)log('frame-fout: '+(e.message||e)+' @'+((e.stack||'').split('\n')[1]||'').trim().slice(-60))}}
-function frame2(t,f){if(!f)return;
+function frame2(t,f){if(!f)return;camPos.setFromMatrixPosition(R.xr.getCamera().matrixWorld);
+ if(pendAnchor&&f.createAnchor){const pm=pendAnchor.m;pendAnchor=null;const pp=new THREE.Vector3(),qq=new THREE.Quaternion(),ss=new THREE.Vector3();pm.decompose(pp,qq,ss);f.createAnchor(new XRRigidTransform({x:pp.x,y:pp.y,z:pp.z},{x:qq.x,y:qq.y,z:qq.z,w:qq.w}),refSp).then(a=>{anchor=a;chip('Vast anker',true);log('anker aangemaakt')}).catch(e=>log('anker mislukt: '+(e.message||e)))}
  frames++;if(t-lastLog>2000){lastLog=t;let gh=0;for(const g of grid){if(f.getHitTestResults(g).length)gh++}log('frames '+frames+' | raster-treffers '+gh+'/'+grid.length+' | middenpunt '+(hitSrc&&f.getHitTestResults(hitSrc).length?'ja':'nee')+' | vlakken '+(f.detectedPlanes?f.detectedPlanes.size:'n.v.t.'))}
  if(!placed){for(const g of grid){const r=f.getHitTestResults(g);if(r.length){const q=r[0].getPose(refSp);if(q){_m.fromArray(q.transform.matrix);_v.setFromMatrixPosition(_m);_n.set(0,1,0).transformDirection(_m);addPt(_v,_n)}}}}
  dots.visible=!placed;
- if(!placed&&hitSrc){const h=f.getHitTestResults(hitSrc);if(h.length){const p=h[0].getPose(refSp);if(p){reticle.visible=true;reticle.matrix.fromArray(p.transform.matrix);lastHit=h[0];const n=new THREE.Vector3(0,1,0).transformDirection(reticle.matrix);nSm.lerp(n,.25).normalize();addPt(new THREE.Vector3().setFromMatrixPosition(reticle.matrix),n);scan(f,new THREE.Vector3().setFromMatrixPosition(reticle.matrix));msg(wallN?'Muur herkend ('+wallCnt+' punten). Tik om te plaatsen.':planar?(Math.abs(fitN.y)>.85?'Vloer of tafel gevonden. Tik om te plaatsen, of richt op een muur.':'Schuin vlak, richt recht op de muur.'):'Beweeg rustig en richt op de muur ('+wallCnt+' punten).');reticle.material.color.set(Math.abs(n.y)<.6?0x2a6fdb:0x1f8a4c)}}else{reticle.visible=false;lastHit=null}}
+ if(!placed&&hitSrc){const h=f.getHitTestResults(hitSrc);if(h.length){const p=h[0].getPose(refSp);if(p){reticle.visible=true;reticle.matrix.fromArray(p.transform.matrix);lastM=Array.from(p.transform.matrix);lastHit=h[0];const n=new THREE.Vector3(0,1,0).transformDirection(reticle.matrix);nSm.lerp(n,.25).normalize();addPt(new THREE.Vector3().setFromMatrixPosition(reticle.matrix),n);scan(f,new THREE.Vector3().setFromMatrixPosition(reticle.matrix));msg(wallN?'Muur herkend ('+wallCnt+' punten). Tik om te plaatsen.':planar?(Math.abs(fitN.y)>.85?'Vloer of tafel gevonden. Tik om te plaatsen, of richt op een muur.':'Schuin vlak, richt recht op de muur.'):'Beweeg rustig en richt op de muur ('+wallCnt+' punten).');reticle.material.color.set(Math.abs(n.y)<.6?0x2a6fdb:0x1f8a4c)}}else{reticle.visible=false;lastHit=null}}
  else reticle.visible=false;
  if(placed&&anchor){const p=f.getPose(anchor.anchorSpace,refSp);if(p){model.matrix.fromArray(p.transform.matrix).multiply(offset).multiply(uM())}}
  if(f.detectedPlanes){const seen=new Set();f.detectedPlanes.forEach(pl=>{seen.add(pl);let e=planes.get(pl);if(!e||e.t!==pl.lastChangedTime){if(e)planeGroup.remove(e.g);e={t:pl.lastChangedTime,g:planeMesh(pl)};planes.set(pl,e);planeGroup.add(e.g)}

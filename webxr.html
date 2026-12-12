@@ -11,7 +11,9 @@ canvas{display:block}#ov{position:fixed;inset:0;pointer-events:none}
 #ctl{position:absolute;left:0;right:0;bottom:70px;display:none;flex-direction:column;align-items:center;gap:6px}#ctl .r{display:flex;gap:6px}#ctl button{padding:9px 14px;font-size:16px;min-width:46px;border-radius:14px}#sc{align-self:center;font-size:13px;background:rgba(255,255,255,.92);padding:6px 10px;border-radius:12px}
 button{font:inherit;font-size:15px;padding:11px 20px;border-radius:22px;border:0;background:#0b3a6f;color:#fff}button.alt{background:#fff;color:#0b3a6f;border:1px solid #0b3a6f}</style></head><body>
 <div id="ov"><pre id="dbg"></pre><div id="top"><b>B019 – AR met ruimtebegrip</b><div id="chips"></div><div id="ast" style="font-size:12px;margin-top:5px;font-weight:600">Anker: –</div><button id="mode" class="alt" style="font-size:12px;padding:5px 10px;margin-top:5px">Modus</button></div><div id="msg">Laden…</div>
-<div id="ctl"><div id="sc">Schaal ×1,00</div>
+<div id="ctl"><div id="acap" style="font-size:13px;background:rgba(255,255,255,.92);padding:6px 10px;border-radius:12px;max-width:92vw;text-align:center">Animatie laden…</div>
+<div class="r"><button id="aPrev">◀</button><button id="aPlay" style="min-width:96px">▶ Start</button><button id="aNext">▶</button><input id="asl" type="range" min="0" max="1" step="0.01" value="1" style="width:34vw"></div>
+<div id="sc">Schaal ×1,00</div>
 <div class="r"><button id="anc" style="font-size:13px">Anker: …</button></div>
 <div class="r"><button id="sm">−</button><button id="s1">1:1</button><button id="sp">+</button><button id="rl">↺</button><button id="rr">↻</button></div>
 <div class="r"><button id="mL">←</button><button id="mU">↑</button><button id="mD">↓</button><button id="mR">→</button><button id="mB">◂ in</button><button id="mF">uit ▸</button></div></div>
@@ -25,7 +27,7 @@ log('start; xr='+(!!navigator.xr));
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(devicePixelRatio);R.setSize(innerWidth,innerHeight);R.xr.enabled=true;document.body.prepend(R.domElement);
 const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.02,50);
 S.add(new THREE.HemisphereLight(0xffffff,0x8d97a6,1.6));const dl=new THREE.DirectionalLight(0xffffff,1.4);dl.position.set(1,3,2);S.add(dl);
-let model=null,mixer=null,placed=false,anchor=null,offset=new THREE.Matrix4(),baseWorld=new THREE.Matrix4();
+let act=null,M=null,aPlaying=false,lastT=0,weak=0,model=null,mixer=null,placed=false,anchor=null,offset=new THREE.Matrix4(),baseWorld=new THREE.Matrix4();
 const U={x:0,y:0,z:0,yaw:0,s:1};
 const uM=()=>new THREE.Matrix4().compose(new THREE.Vector3(U.x,U.y,U.z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),U.yaw),new THREE.Vector3(U.s,U.s,U.s));
 function upd(){$('sc').textContent='Schaal ×'+U.s.toFixed(2).replace('.',',');}
@@ -34,7 +36,7 @@ rep('sp',()=>{U.s=Math.min(20,U.s*1.04);upd()});rep('sm',()=>{U.s=Math.max(.2,U.
 rep('rl',()=>{U.yaw+=.03;upd()});rep('rr',()=>{U.yaw-=.03;upd()});
 const mv=(dx,dy,dz)=>()=>{const k=.01/Math.max(.3,1);U.x+=dx*k*3;U.y+=dy*k*3;U.z+=dz*k*3;upd()};
 rep('mL',mv(-1,0,0));rep('mR',mv(1,0,0));rep('mU',mv(0,1,0));rep('mD',mv(0,-1,0));rep('mB',mv(0,0,1));rep('mF',mv(0,0,-1));
-new GLTFLoader().load('models/B019.glb',g=>{model=g.scene;if(g.animations.length){mixer=new THREE.AnimationMixer(model);const a=mixer.clipAction(g.animations[0]);a.play();a.paused=true;a.time=a.getClip().duration;mixer.update(0)}
+new GLTFLoader().load('models/B019.glb',g=>{model=g.scene;if(g.animations.length){mixer=new THREE.AnimationMixer(model);act=mixer.clipAction(g.animations[0]);act.play();act.paused=true;fetch('models/B019.json').then(r=>r.json()).then(m=>{M=m;act.time=M.duration;mixer.update(0);$('asl').max=M.duration;aUi()})}
  const box=new THREE.Box3().setFromObject(model);const sz=box.getSize(new THREE.Vector3());boot(sz)},undefined,e=>msg('Model laden mislukt'));
 function chip(n,on){let c=document.getElementById('c_'+n);if(!c){c=document.createElement('span');c.id='c_'+n;c.className='chip';c.textContent=n;$('chips').appendChild(c)}c.classList.toggle('on',!!on)}
 // ---- weergave van herkende vlakken en richtmarkering
@@ -44,7 +46,7 @@ const planes=new Map(),planeGroup=new THREE.Group();S.add(planeGroup);
 const NP=4000,pA=new Float32Array(NP*3),cA=new Float32Array(NP*3),dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(pA,3).setUsage(THREE.DynamicDrawUsage));dg.setAttribute('color',new THREE.BufferAttribute(cA,3).setUsage(THREE.DynamicDrawUsage));dg.setDrawRange(0,0);
 const dots=new THREE.Points(dg,new THREE.PointsMaterial({size:.013,vertexColors:true,sizeAttenuation:true}));dots.frustumCulled=false;S.add(dots);const camPos=new THREE.Vector3(),hc=new THREE.Color();let pendAnchor=null,lastM=null;
 const ring=[];let ri=0;const CW=new THREE.Color(0x2a6fdb),CF=new THREE.Color(0x1f8a4c),CO=new THREE.Color(0xe08a1e);const _m=new THREE.Matrix4(),_v=new THREE.Vector3(),_n=new THREE.Vector3();
-let nSm=new THREE.Vector3(0,1,0),wallN=null,wallCnt=0;const fitN=new THREE.Vector3(0,1,0);
+let nSm=new THREE.Vector3(0,1,0),wallN=null,wallCnt=0;const fitN=new THREE.Vector3(0,1,0),fitC=new THREE.Vector3();
 const snapN=n=>{n=n.clone().normalize();if(Math.abs(n.y)<.3){n.y=0;n.normalize()}else if(Math.abs(n.y)>.85)n.set(0,Math.sign(n.y),0);return n};
 function addPt(p,n){const k=ri%NP;ring[k]={p:p.clone(),n:n.clone()};pA[k*3]=p.x;pA[k*3+1]=p.y;pA[k*3+2]=p.z;const d=p.distanceTo(camPos),tt=Math.max(0,Math.min(1,(d-.4)/3.2));hc.setHSL(.68*tt,1,.52);cA[k*3]=hc.r;cA[k*3+1]=hc.g;cA[k*3+2]=hc.b;ri++;dg.setDrawRange(0,Math.min(ri,NP));dg.attributes.position.needsUpdate=true;dg.attributes.color.needsUpdate=true}
 const mul=(C,v)=>new THREE.Vector3(C[0][0]*v.x+C[0][1]*v.y+C[0][2]*v.z,C[1][0]*v.x+C[1][1]*v.y+C[1][2]*v.z,C[2][0]*v.x+C[2][1]*v.y+C[2][2]*v.z);
@@ -56,7 +58,7 @@ function fitPlane(P){const c=new THREE.Vector3();P.forEach(p=>c.add(p));c.multip
 let planar=false;
 function scan(f,centre){const near=[];for(const e of ring){if(e&&e.p.distanceTo(centre)<.6)near.push(e)}wallCnt=near.length;wallN=null;planar=false;
  if(near.length<8)return;const fit=fitPlane(near.map(e=>e.p));if(fit.rms>.03||fit.spread<.06)return;planar=true;
- const cp=new THREE.Vector3().setFromMatrixPosition(R.xr.getCamera().matrixWorld);if(fit.n.dot(cp.sub(fit.c))<0)fit.n.negate();fitN.copy(fit.n);
+ const cp=new THREE.Vector3().setFromMatrixPosition(R.xr.getCamera().matrixWorld);if(fit.n.dot(cp.sub(fit.c))<0)fit.n.negate();fitN.copy(fit.n);fitC.copy(fit.c);
  if(Math.abs(fit.n.y)<.3)wallN=fit.n;
  }
 function planeMesh(p){const pts=p.polygon,sh=new THREE.Shape(pts.map(q=>new THREE.Vector2(q.x,-q.z)));
@@ -99,11 +101,20 @@ function orient(pos,nrm,camPos){const up=new THREE.Vector3(0,1,0),n=nrm.clone().
  const x=new THREE.Vector3().crossVectors(y,z).normalize();return new THREE.Matrix4().makeBasis(x,y,z).setPosition(pos)}
 let anchors={},placeReq=false,anchorType='',hasAnchorM=false,smInit=false;const lastAnchorM=new THREE.Matrix4(),sp=new THREE.Vector3(),sq=new THREE.Quaternion(),ss=new THREE.Vector3(1,1,1),_tp=new THREE.Vector3(),_tq=new THREE.Quaternion(),_ts=new THREE.Vector3();
 function smoothSet(M){M.decompose(_tp,_tq,_ts);if(!smInit){sp.copy(_tp);sq.copy(_tq);ss.copy(_ts);smInit=true}else{sp.lerp(_tp,.35);sq.slerp(_tq,.35);ss.lerp(_ts,.35)}model.matrix.compose(sp,sq,ss)}
+const aEnd=i=>i+1<M.steps.length?M.steps[i+1].t:M.duration,aCur=x=>{let k=0;M.steps.forEach((s,i)=>{if(x>s.t+.02)k=i});return k};
+function aUi(){if(!M||!act)return;const x=act.time,k=aCur(x);$('asl').value=x;$('acap').textContent='Stap '+(k+1)+' van '+M.steps.length+': '+M.steps[k].nl;$('aPlay').textContent=aPlaying?'⏸ Pauze':'▶ Start'}
+function aGo(x){if(!M||!act)return;aPlaying=false;act.paused=true;act.time=Math.max(0,Math.min(M.duration,x));mixer.update(0);aUi()}
+function aStop(){aPlaying=false;act.paused=true;aUi()}
+$('aPlay').onclick=()=>{if(!M)return;if(aPlaying){aStop();return}if(act.time>=M.duration-.1)act.time=0;aPlaying=true;act.paused=false;aUi()};
+$('aNext').onclick=()=>{if(!M)return;const k=aCur(act.time);aGo(act.time<aEnd(k)-.05?aEnd(k):aEnd(Math.min(k+1,M.steps.length-1)))};
+$('aPrev').onclick=()=>{if(!M)return;const k=aCur(act.time);aGo(act.time>M.steps[k].t+.05?(k>0?aEnd(k-1):0):(k>1?aEnd(k-2):0))};
+$('asl').oninput=e=>aGo(+e.target.value);
 function setAst(){const d={oppervlak:' (volgt het vlak)',ruimte:' (vrij in de ruimte)',geen:' (vaste wereldpositie)'};$('ast').textContent='Anker: '+(anchorType||'wordt aangemaakt…')+(d[anchorType]||'');$('anc').textContent='Anker: '+(anchorType||'…')}
 function setAnchor(k){anchorType=k;anchor=k==='geen'?null:anchors[k];hasAnchorM=false;setAst();log('anker gekozen: '+k)}
 $('anc').onclick=()=>{if(!placed)return;const ty=['oppervlak','ruimte','geen'].filter(k=>k==='geen'||anchors[k]);setAnchor(ty[(ty.indexOf(anchorType)+1)%ty.length])};
-function doPlace(f){if(placed||!model)return;if(!lastM||!lastHit){msg('Geen treffpunt op dit moment, richt opnieuw en tik nog eens.');return}const m=new THREE.Matrix4().fromArray(lastM);
+function doPlace(f){if(placed||!model)return;if(!lastM||!lastHit){msg('Geen treffpunt op dit moment, richt opnieuw en tik nog eens.');return}if(!planar&&!weak){weak=1;msg('Nog weinig houvast voor een stabiele plek. Beweeg zijwaarts, of tik nogmaals om toch te plaatsen.');setTimeout(()=>weak=0,4000);return}weak=0;const m=new THREE.Matrix4().fromArray(lastM);
  const pos=new THREE.Vector3().setFromMatrixPosition(m),nrm=snapN(wallN?wallN:(planar?fitN:nSm)),cp=camPos.clone();
+ if(planar)pos.addScaledVector(fitN,-pos.clone().sub(fitC).dot(fitN));  // leg het model op het gepaste vlak (middelt de diepte-fout van een enkel punt)
  const world=orient(pos,nrm,cp);model.matrixAutoUpdate=false;baseWorld.copy(world);Object.assign(U,{x:0,y:0,z:0,yaw:0,s:1});smInit=false;hasAnchorM=false;anchor=null;anchorType='';anchors={};setAst();
  model.matrix.copy(world);$('ctl').style.display='flex';upd();model.matrixWorldNeedsUpdate=true;S.add(model);placed=true;
  const isWall=Math.abs(nrm.y)<.6;msg((isWall?'Op de muur':'Op de vloer')+' geplaatst. Loop er rustig omheen.');$('reset').style.display='';
@@ -115,13 +126,14 @@ function doPlace(f){if(placed||!model)return;if(!lastM||!lastHit){msg('Geen tref
  if(pT)Promise.resolve(pT).then(a=>got(a,'oppervlak')).catch(e=>log('oppervlak-anker mislukt: '+(e.message||e)));else log('geen oppervlak-anker mogelijk');
  if(pF)Promise.resolve(pF).then(a=>got(a,'ruimte')).catch(e=>log('ruimte-anker mislukt: '+(e.message||e)));else log('geen ruimte-anker mogelijk')}
 let errN=0;function frame(t,f){try{frame2(t,f)}catch(e){if(errN++<4)log('frame-fout: '+(e.message||e)+' @'+((e.stack||'').split('\n')[1]||'').trim().slice(-60))}}
-function frame2(t,f){if(!f)return;camPos.setFromMatrixPosition(R.xr.getCamera().matrixWorld);
+function frame2(t,f){if(!f)return;
+ if(mixer&&M){const dt=Math.min(.1,Math.max(0,(t-lastT)/1000));lastT=t;if(aPlaying){mixer.update(dt);if(act.time>=M.duration-.05)aStop();else aUi()}}camPos.setFromMatrixPosition(R.xr.getCamera().matrixWorld);
  if(pendAnchor&&f.createAnchor){const pm=pendAnchor.m;pendAnchor=null;const pp=new THREE.Vector3(),qq=new THREE.Quaternion(),ss=new THREE.Vector3();pm.decompose(pp,qq,ss);f.createAnchor(new XRRigidTransform({x:pp.x,y:pp.y,z:pp.z},{x:qq.x,y:qq.y,z:qq.z,w:qq.w}),refSp).then(a=>{anchor=a;chip('Vast anker',true);log('anker aangemaakt')}).catch(e=>log('anker mislukt: '+(e.message||e)))}
  frames++;if(t-lastLog>2000){lastLog=t;let gh=0;for(const g of grid){if(f.getHitTestResults(g).length)gh++}let tr='?',dp='n.v.t.';try{const vp=f.getViewerPose(refSp);tr=vp?(vp.emulatedPosition?'EMULATED':'ok'):'GEEN pose';if(vp&&f.session.depthUsage){const di=f.getDepthInformation(vp.views[0]);dp=di?di.width+'x'+di.height:'nee'}}catch(e){dp='fout '+(e.message||e).toString().slice(0,30)}
  log('fr '+frames+' | raster '+gh+'/'+grid.length+' | midden '+(hitSrc&&f.getHitTestResults(hitSrc).length?'ja':'nee')+' | vlakken '+(f.detectedPlanes?f.detectedPlanes.size:'n.v.t.')+' | tracking '+tr+' | diepte '+dp)}
  if(!placed){for(const g of grid){const r=f.getHitTestResults(g);if(r.length){const q=r[0].getPose(refSp);if(q){_m.fromArray(q.transform.matrix);_v.setFromMatrixPosition(_m);_n.set(0,1,0).transformDirection(_m);addPt(_v,_n)}}}}
  dots.visible=!placed;
- if(!placed&&hitSrc){const h=f.getHitTestResults(hitSrc);if(h.length){const p=h[0].getPose(refSp);if(p){reticle.visible=true;reticle.matrix.fromArray(p.transform.matrix);lastM=Array.from(p.transform.matrix);lastHit=h[0];const n=new THREE.Vector3(0,1,0).transformDirection(reticle.matrix);nSm.lerp(n,.25).normalize();addPt(new THREE.Vector3().setFromMatrixPosition(reticle.matrix),n);scan(f,new THREE.Vector3().setFromMatrixPosition(reticle.matrix));msg(wallN?'Muur herkend ('+wallCnt+' punten). Tik om te plaatsen.':planar?(Math.abs(fitN.y)>.85?'Vloer of tafel gevonden. Tik om te plaatsen, of richt op een muur.':'Schuin vlak, richt recht op de muur.'):'Beweeg rustig en richt op de muur ('+wallCnt+' punten).');reticle.material.color.set(Math.abs(n.y)<.6?0x2a6fdb:0x1f8a4c)}}else{reticle.visible=false;lastHit=null}}
+ if(!placed&&hitSrc){const h=f.getHitTestResults(hitSrc);if(h.length){const p=h[0].getPose(refSp);if(p){reticle.visible=true;reticle.matrix.fromArray(p.transform.matrix);lastM=Array.from(p.transform.matrix);lastHit=h[0];const n=new THREE.Vector3(0,1,0).transformDirection(reticle.matrix);nSm.lerp(n,.25).normalize();addPt(new THREE.Vector3().setFromMatrixPosition(reticle.matrix),n);scan(f,new THREE.Vector3().setFromMatrixPosition(reticle.matrix));msg(wallN?(wallCnt>=20?'Muur herkend ('+wallCnt+' punten). Tik om te plaatsen.':'Muur herkend, nog weinig punten ('+wallCnt+'). Beweeg zijwaarts voor meer houvast.'):planar?(Math.abs(fitN.y)>.85?'Vloer of tafel gevonden. Tik om te plaatsen, of richt op een muur.':'Schuin vlak, richt recht op de muur.'):'Beweeg rustig en richt op de muur ('+wallCnt+' punten).');reticle.material.color.set(Math.abs(n.y)<.6?0x2a6fdb:0x1f8a4c)}}else{reticle.visible=false;lastHit=null}}
  else reticle.visible=false;
  if(placeReq){placeReq=false;doPlace(f)}
  if(placed){let base=null;if(anchor){const p=f.getPose(anchor.anchorSpace,refSp);if(p){lastAnchorM.fromArray(p.transform.matrix);hasAnchorM=true}if(hasAnchorM)base=lastAnchorM.clone().multiply(offset)}if(!base)base=baseWorld.clone();smoothSet(base.multiply(uM()))}

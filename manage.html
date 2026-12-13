@@ -1,0 +1,33 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IPEX AR – beheer</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="link.js"></script>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#e9ecf1;color:#1b2430}
+main{max-width:760px;margin:0 auto;padding:24px}h1{font-size:22px;margin:0 0 4px}
+.card{background:#fff;border-radius:14px;padding:18px;margin-top:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#qr svg{width:240px;height:240px;display:block}#code{font:600 28px/1.1 monospace;letter-spacing:4px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:6px;background:#c0392b;margin-right:8px;vertical-align:middle}
+.dot.on{background:#1f8a4c}.dot.mid{background:#e0a21e}button{font:inherit;padding:8px 14px;border-radius:16px;border:1px solid #0b3a6f;background:#fff;color:#0b3a6f}
+small{color:#556}</style></head><body><main>
+<h1>IPEX AR – beheer</h1><small>De telefoon is de lens, deze pagina is het beheer.</small>
+<div class="card"><b>1. Koppel de telefoon</b><p>Scan deze QR-code met de camera van je telefoon (Android, Chrome). Dat opent de AR-pagina, gekoppeld aan deze laptop.</p>
+<div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div id="qr"></div>
+<div><div>Koppelcode</div><div id="code">······</div><p><small id="url"></small></p><button id="new">Nieuwe code</button></div></div></div>
+<div class="card"><b>2. Verbinding</b><p><span id="dot" class="dot"></span><span id="st">Starten…</span></p>
+<p id="dev"><small>Telefoon: –</small></p><p id="rtt"><small>Vertraging: –</small></p></div>
+</main><script>
+let code=sessionStorage.getItem('ipexcode');if(!code){code=IPEXLink.newCode();sessionStorage.setItem('ipexcode',code)}
+let link=null,n=0,sent={},rtts=[];
+function draw(){const url=new URL('webxr.html?pair='+code,location.href).href;document.getElementById('code').textContent=code;document.getElementById('url').textContent=url;
+ const q=qrcode(0,'M');q.addData(url);q.make();document.getElementById('qr').innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true})}
+function state(s){const d=document.getElementById('dot'),t=document.getElementById('st');d.className='dot'+(s==='verbonden'?' on':s==='wachten'||s==='verbinden'?' mid':'');
+ t.textContent=s==='verbonden'?'Verbonden met de telefoon':s==='wachten'?'Wachten op de telefoon…':s==='verbroken'?'Verbinding verbroken. De telefoon probeert opnieuw.':s}
+function start(){draw();if(link)link.close();link=IPEXLink.host(code,{onState:state,onMsg:m=>{
+ if(m.t==='hello')document.getElementById('dev').innerHTML='<small>Telefoon: '+String(m.ua||'').replace(/[<>&]/g,'')+(m.xr?' · WebXR aanwezig':' · geen WebXR')+'</small>';
+ if(m.t==='pong'&&sent[m.n]!=null){const r=performance.now()-sent[m.n];delete sent[m.n];rtts.push(r);if(rtts.length>10)rtts.shift();const avg=rtts.reduce((a,b)=>a+b,0)/rtts.length;
+  document.getElementById('rtt').innerHTML='<small>Vertraging heen en terug: '+r.toFixed(0)+' ms (gemiddeld '+avg.toFixed(0)+' ms)</small>'}}})}
+setInterval(()=>{if(link){const k=++n;sent[k]=performance.now();link.send({t:'ping',n:k,ts:sent[k]})}},2000);
+document.getElementById('new').onclick=()=>{code=IPEXLink.newCode();sessionStorage.setItem('ipexcode',code);rtts=[];start()};
+start();
+</script></body></html>

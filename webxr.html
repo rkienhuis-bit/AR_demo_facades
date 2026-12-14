@@ -27,7 +27,7 @@ addEventListener('error',e=>log('JS-fout: '+e.message));addEventListener('unhand
 if(/debug/.test(location.search))document.body.classList.add('debug');let _tt=0;document.addEventListener('DOMContentLoaded',()=>{});
 log('start; xr='+(!!navigator.xr));
 const pair=new URLSearchParams(location.search).get('pair');window.link=null;
-if(pair&&window.IPEXLink){$('pdot').style.display='block';window.link=IPEXLink.join(pair,{onState:s=>{$('pdot').style.background=s==='verbonden'?'#1f8a4c':s==='verbinden'?'#e0a21e':'#c0392b';log('koppeling: '+s);if(s==='verbonden'&&window.link)window.link.send({t:'hello',ua:navigator.userAgent.slice(0,90),xr:!!navigator.xr})},onMsg:m=>{if(m&&m.t==='ping'&&window.link)window.link.send({t:'pong',n:m.n,ts:m.ts})}})}
+if(pair&&window.IPEXLink){$('pdot').style.display='block';window.link=IPEXLink.join(pair,{onState:s=>{$('pdot').style.background=s==='verbonden'?'#1f8a4c':s==='verbinden'?'#e0a21e':'#c0392b';log('koppeling: '+s);if(s==='verbonden'&&window.link)window.link.send({t:'hello',ua:navigator.userAgent.slice(0,90),xr:!!navigator.xr})},onMsg:m=>{if(!m)return;if(m.t==='ping'&&window.link)window.link.send({t:'pong',n:m.n,ts:m.ts});else if(m.t==='cmd')onCmd(m)}})}
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(devicePixelRatio);R.setSize(innerWidth,innerHeight);R.xr.enabled=true;document.body.prepend(R.domElement);
 const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.02,50);
 S.add(new THREE.HemisphereLight(0xffffff,0x8d97a6,1.6));const dl=new THREE.DirectionalLight(0xffffff,1.4);dl.position.set(1,3,2);S.add(dl);
@@ -76,7 +76,7 @@ async function boot(sz){
  if(ok){$('start').style.display='';msg('Tik op Start AR en richt je camera op een muur. Beweeg rustig, zodat de muur herkend wordt.')}
  else{msg('Deze browser of dit toestel ondersteunt geen WebXR-AR (op iPhone: gebruik de eerste demo). Hieronder een voorbeeld van het model.');preview()}
 }
-function preview(){S.add(model);model.position.set(0,-1.35,-4);cam.position.set(0,0,0);R.setAnimationLoop(()=>{model.rotation.y+=.004;R.render(S,cam)})}
+function preview(){S.add(model);model.position.set(0,-1.35,-4);cam.position.set(0,0,0);let pl=performance.now();R.setAnimationLoop(()=>{const n=performance.now(),dt=Math.min(.1,(n-pl)/1000);pl=n;model.rotation.y+=.004;if(mixer&&M&&aPlaying){mixer.update(dt);if(act.time>=M.duration-.05)aStop();else aUi()}R.render(S,cam)})}
 const MODES=[['plane','point','mesh'],['plane','point'],['point'],['plane']];let modeI=0;
 async function mkHit(s,sp,ray){for(let k=modeI;k<MODES.length;k++){try{const o={space:sp,entityTypes:MODES[k]};if(ray)o.offsetRay=ray;const r=await s.requestHitTestSource(o);if(k!==modeI){modeI=k;log('hit-test automatisch: '+MODES[k].join('+'))}return r}catch(e){if(!mkHit.err){mkHit.err=1;log('hit-test '+MODES[k].join('+')+' niet mogelijk: '+(e.message||e.name))}}}return null}
 async function rebuildHits(s){try{if(hitSrc)hitSrc.cancel();grid.forEach(g=>g.cancel())}catch(e){}mkHit.err=0;modeI=Math.max(0,modeI);hitSrc=await mkHit(s,viewerSp,null);grid=[];
@@ -115,6 +115,8 @@ $('aPlay').onclick=()=>{if(!M)return;if(aPlaying){aStop();return}if(act.time>=M.
 $('aNext').onclick=()=>{if(!M)return;const k=aCur(act.time);aGo(act.time<aEnd(k)-.05?aEnd(k):aEnd(Math.min(k+1,M.steps.length-1)))};
 $('aPrev').onclick=()=>{if(!M)return;const k=aCur(act.time);aGo(act.time>M.steps[k].t+.05?(k>0?aEnd(k-1):0):(k>1?aEnd(k-2):0))};
 $('asl').oninput=e=>aGo(+e.target.value);
+function onCmd(m){switch(m.a){case 'play':if(!aPlaying)$('aPlay').click();break;case 'pause':if(aPlaying)aStop();break;case 'go':aGo(m.v);break;case 'step':$(m.v>0?'aNext':'aPrev').click();break;case 'scale':U.s=Math.max(.2,Math.min(20,U.s*m.v));upd();break;case 'scale1':U.s=1;upd();break;case 'yaw':U.yaw+=m.v;upd();break;case 'move':U.x+=m.v[0];U.y+=m.v[1];U.z+=m.v[2];upd();break;case 'reset':if(placed)$('reset').click();break}}
+setInterval(()=>{if(window.link&&M&&act)window.link.send({t:'state',time:+act.time.toFixed(2),playing:aPlaying,placed,anchor:anchorType,pts:wallCnt,scale:U.s,yaw:U.yaw,ar:!!session})},250);
 function setAst(){const d={oppervlak:' (volgt het vlak)',ruimte:' (vrij in de ruimte)',geen:' (vaste wereldpositie)'};$('ast').textContent='Anker: '+(anchorType||'wordt aangemaakt…')+(d[anchorType]||'');$('anc').textContent='Anker: '+(anchorType||'…')}
 function setAnchor(k){anchorType=k;anchor=k==='geen'?null:anchors[k];hasAnchorM=false;setAst();log('anker gekozen: '+k)}
 $('anc').onclick=()=>{if(!placed)return;const ty=['oppervlak','ruimte','geen'].filter(k=>k==='geen'||anchors[k]);setAnchor(ty[(ty.indexOf(anchorType)+1)%ty.length])};

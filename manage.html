@@ -3,31 +3,73 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="link.js"></script>
-<style>body{margin:0;font-family:system-ui,sans-serif;background:#e9ecf1;color:#1b2430}
-main{max-width:760px;margin:0 auto;padding:24px}h1{font-size:22px;margin:0 0 4px}
-.card{background:#fff;border-radius:14px;padding:18px;margin-top:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-#qr svg{width:240px;height:240px;display:block}#code{font:600 28px/1.1 monospace;letter-spacing:4px}
-.dot{display:inline-block;width:12px;height:12px;border-radius:6px;background:#c0392b;margin-right:8px;vertical-align:middle}
-.dot.on{background:#1f8a4c}.dot.mid{background:#e0a21e}button{font:inherit;padding:8px 14px;border-radius:16px;border:1px solid #0b3a6f;background:#fff;color:#0b3a6f}
-small{color:#556}</style></head><body><main>
-<h1>IPEX AR – beheer</h1><small>De telefoon is de lens, deze pagina is het beheer.</small>
-<div class="card"><b>1. Koppel de telefoon</b><p>Scan deze QR-code met de camera van je telefoon (Android, Chrome). Dat opent de AR-pagina, gekoppeld aan deze laptop.</p>
-<div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div id="qr"></div>
-<div><div>Koppelcode</div><div id="code">······</div><p><small id="url"></small></p><button id="new">Nieuwe code</button></div></div></div>
-<div class="card"><b>2. Verbinding</b><p><span id="dot" class="dot"></span><span id="st">Starten…</span></p>
-<p id="dev"><small>Telefoon: –</small></p><p id="rtt"><small>Vertraging: –</small></p></div>
-</main><script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#e9ecf1;color:#1b2430}
+#app{display:flex;gap:16px;padding:16px;height:100vh}#vw{flex:1;position:relative;background:#dfe3ea;border-radius:14px;overflow:hidden;min-width:0}
+#cv{width:100%;height:100%;display:block}#vcap{position:absolute;left:12px;right:12px;bottom:10px;background:rgba(255,255,255,.9);border-radius:10px;padding:8px 12px;font-size:14px}
+aside{width:370px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}.card b{display:block;margin-bottom:6px}
+#qr svg{width:170px;height:170px;display:block}#code{font:600 22px/1.1 monospace;letter-spacing:3px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:6px;background:#c0392b;margin-right:8px;vertical-align:middle}.dot.on{background:#1f8a4c}.dot.mid{background:#e0a21e}
+button{font:inherit;font-size:14px;padding:8px 13px;border-radius:16px;border:1px solid #0b3a6f;background:#fff;color:#0b3a6f;cursor:pointer}button:disabled{opacity:.4;cursor:default}
+button.main{background:#0b3a6f;color:#fff}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}small{color:#556}#sl{flex:1;min-width:120px}
+#stat{font-size:13px;line-height:1.5}</style></head><body><div id="app">
+<div id="vw"><canvas id="cv"></canvas><div id="vcap">Wacht op de telefoon…</div></div>
+<aside>
+<div class="card" id="pair"><b>1. Koppel de telefoon</b><small>Scan met de camera van je telefoon (Android, Chrome).</small>
+<div style="display:flex;gap:14px;align-items:center;margin-top:8px"><div id="qr"></div><div><div>Koppelcode</div><div id="code">······</div><p><small id="url" style="word-break:break-all"></small></p><button id="new">Nieuwe code</button></div></div></div>
+<div class="card"><b>Verbinding</b><span id="dot" class="dot"></span><span id="st">Starten…</span>
+<div id="stat"><small id="dev">Telefoon: –</small><br><small id="rtt">Vertraging: –</small><br><small id="ph">Op de telefoon: –</small></div></div>
+<div class="card"><b>Animatie</b><div class="row"><button id="prev" disabled>◀ stap</button><button id="play" class="main" disabled>▶ Start</button><button id="next" disabled>stap ▶</button></div>
+<div class="row"><input id="sl" type="range" min="0" max="1" step="0.01" value="1" disabled></div></div>
+<div class="card"><b>Model op de telefoon</b><div class="row"><button id="sm" disabled>−</button><button id="s1" disabled>1:1</button><button id="sp" disabled>+</button><button id="rl" disabled>↺</button><button id="rr" disabled>↻</button></div>
+<div class="row"><button id="mL" disabled>←</button><button id="mU" disabled>↑</button><button id="mD" disabled>↓</button><button id="mR" disabled>→</button><button id="mB" disabled>in</button><button id="mF" disabled>uit</button></div>
+<div class="row"><button id="rs" disabled>Opnieuw plaatsen</button></div></div>
+</aside></div>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id);
+// ---------- koppeling
 let code=sessionStorage.getItem('ipexcode');if(!code){code=IPEXLink.newCode();sessionStorage.setItem('ipexcode',code)}
-let link=null,n=0,sent={},rtts=[];
-function draw(){const url=new URL('webxr.html?pair='+code,location.href).href;document.getElementById('code').textContent=code;document.getElementById('url').textContent=url;
- const q=qrcode(0,'M');q.addData(url);q.make();document.getElementById('qr').innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true})}
-function state(s){const d=document.getElementById('dot'),t=document.getElementById('st');d.className='dot'+(s==='verbonden'?' on':s==='wachten'||s==='verbinden'?' mid':'');
- t.textContent=s==='verbonden'?'Verbonden met de telefoon':s==='wachten'?'Wachten op de telefoon…':s==='verbroken'?'Verbinding verbroken. De telefoon probeert opnieuw.':s}
+let link=null,n=0,sent={},rtts=[],connected=false,S=null,tS=0,M=null,dragging=false;
+function draw(){const url=new URL('webxr.html?pair='+code,location.href).href;$('code').textContent=code;$('url').textContent=url;const q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true})}
+const ctl=['prev','play','next','sl','sm','s1','sp','rl','rr','mL','mU','mD','mR','mB','mF','rs'];
+function state(s){connected=s==='verbonden';$('dot').className='dot'+(connected?' on':s==='wachten'||s==='verbinden'?' mid':'');
+ $('st').textContent=connected?'Verbonden met de telefoon':s==='wachten'?'Wachten op de telefoon…':s==='verbroken'?'Verbinding verbroken. De telefoon probeert opnieuw.':s;
+ ctl.forEach(i=>$(i).disabled=!connected);$('pair').style.display=connected?'none':'';if(!connected){S=null;$('vcap').textContent='Wacht op de telefoon…'}}
+const send=m=>link&&link.send(m);
 function start(){draw();if(link)link.close();link=IPEXLink.host(code,{onState:state,onMsg:m=>{
- if(m.t==='hello')document.getElementById('dev').innerHTML='<small>Telefoon: '+String(m.ua||'').replace(/[<>&]/g,'')+(m.xr?' · WebXR aanwezig':' · geen WebXR')+'</small>';
- if(m.t==='pong'&&sent[m.n]!=null){const r=performance.now()-sent[m.n];delete sent[m.n];rtts.push(r);if(rtts.length>10)rtts.shift();const avg=rtts.reduce((a,b)=>a+b,0)/rtts.length;
-  document.getElementById('rtt').innerHTML='<small>Vertraging heen en terug: '+r.toFixed(0)+' ms (gemiddeld '+avg.toFixed(0)+' ms)</small>'}}})}
-setInterval(()=>{if(link){const k=++n;sent[k]=performance.now();link.send({t:'ping',n:k,ts:sent[k]})}},2000);
-document.getElementById('new').onclick=()=>{code=IPEXLink.newCode();sessionStorage.setItem('ipexcode',code);rtts=[];start()};
+ if(m.t==='hello')$('dev').innerHTML='Telefoon: '+String(m.ua||'').replace(/[<>&]/g,'').slice(0,60)+(m.xr?' · WebXR':' · geen WebXR');
+ else if(m.t==='pong'&&sent[m.n]!=null){const r=performance.now()-sent[m.n];delete sent[m.n];rtts.push(r);if(rtts.length>10)rtts.shift();$('rtt').textContent='Vertraging heen en terug: '+r.toFixed(0)+' ms (gem. '+(rtts.reduce((a,b)=>a+b,0)/rtts.length).toFixed(0)+' ms)'}
+ else if(m.t==='state'){S=m;tS=performance.now();statUi()}}})}
+setInterval(()=>{if(link&&connected){const k=++n;sent[k]=performance.now();send({t:'ping',n:k,ts:sent[k]})}},2000);
+$('new').onclick=()=>{code=IPEXLink.newCode();sessionStorage.setItem('ipexcode',code);rtts=[];start()};
+// ---------- 3D spiegel van het model
+const R=new THREE.WebGLRenderer({canvas:$('cv'),antialias:true});R.setPixelRatio(devicePixelRatio);const sc=new THREE.Scene();sc.background=new THREE.Color(0xdfe3ea);
+const cam=new THREE.PerspectiveCamera(40,1,.05,60);cam.position.set(2.4,1.7,3.4);const oc=new OrbitControls(cam,R.domElement);oc.target.set(0,1.35,0);oc.enableDamping=true;oc.dampingFactor=.15;oc.rotateSpeed=.7;
+sc.add(new THREE.HemisphereLight(0xffffff,0x8d97a6,1.7));const dl=new THREE.DirectionalLight(0xffffff,1.5);dl.position.set(2,4,3);sc.add(dl);
+const grid=new THREE.GridHelper(6,12,0x9aa3b0,0xc3c9d3);sc.add(grid);
+let model=null,mixer=null,act=null;
+new GLTFLoader().load('models/B019.glb',g=>{model=g.scene;sc.add(model);if(g.animations.length){mixer=new THREE.AnimationMixer(model);act=mixer.clipAction(g.animations[0]);act.play();act.paused=true}
+ fetch('models/B019.json').then(r=>r.json()).then(m=>{M=m;$('sl').max=M.duration;setTime(M.duration)})});
+function setTime(t){if(act){act.time=t;mixer.update(0)}}
+const end=i=>i+1<M.steps.length?M.steps[i+1].t:M.duration,cur=t=>{let k=0;M.steps.forEach((s,i)=>{if(t>s.t+.02)k=i});return k};
+function statUi(){if(!S)return;$('ph').innerHTML=(S.placed?'geplaatst':'nog niet geplaatst')+(S.ar?' · AR actief':' · AR niet gestart')+(S.anchor?' · anker: '+S.anchor:'')+' · meetpunten: '+(S.pts||0)+' · schaal ×'+(S.scale||1).toFixed(2);
+ $('play').textContent=S.playing?'⏸ Pauze':'▶ Start'}
+function resize(){const v=$('vw');R.setSize(v.clientWidth,v.clientHeight,false);cam.aspect=v.clientWidth/v.clientHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+let last=performance.now();
+R.setAnimationLoop(()=>{const now=performance.now(),dt=(now-last)/1000;last=now;oc.update();
+ if(S&&M&&act&&!dragging){const t=Math.min(M.duration,S.time+(S.playing?(now-tS)/1000:0));setTime(t);const k=cur(t);$('vcap').textContent='Stap '+(k+1)+' van '+M.steps.length+': '+M.steps[k].nl;if(document.activeElement!==$('sl'))$('sl').value=t}
+ R.render(sc,cam)});
+// ---------- bediening
+$('play').onclick=()=>send({t:'cmd',a:S&&S.playing?'pause':'play'});
+$('next').onclick=()=>send({t:'cmd',a:'step',v:1});$('prev').onclick=()=>send({t:'cmd',a:'step',v:-1});
+let lastSl=0;$('sl').addEventListener('input',e=>{dragging=true;const t=+e.target.value;setTime(t);if(performance.now()-lastSl>80){lastSl=performance.now();send({t:'cmd',a:'go',v:t})}});
+$('sl').addEventListener('change',e=>{send({t:'cmd',a:'go',v:+e.target.value});dragging=false});
+function rep(id,msg){const b=$(id);let iv=null;const stop=()=>{clearInterval(iv);iv=null};b.addEventListener('pointerdown',e=>{e.preventDefault();send(msg);iv=setInterval(()=>send(msg),120)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop))}
+rep('sp',{t:'cmd',a:'scale',v:1.04});rep('sm',{t:'cmd',a:'scale',v:1/1.04});$('s1').onclick=()=>send({t:'cmd',a:'scale1'});
+rep('rl',{t:'cmd',a:'yaw',v:.03});rep('rr',{t:'cmd',a:'yaw',v:-.03});
+const st=.03;rep('mL',{t:'cmd',a:'move',v:[-st,0,0]});rep('mR',{t:'cmd',a:'move',v:[st,0,0]});rep('mU',{t:'cmd',a:'move',v:[0,st,0]});rep('mD',{t:'cmd',a:'move',v:[0,-st,0]});rep('mB',{t:'cmd',a:'move',v:[0,0,st]});rep('mF',{t:'cmd',a:'move',v:[0,0,-st]});
+$('rs').onclick=()=>send({t:'cmd',a:'reset'});
 start();
 </script></body></html>

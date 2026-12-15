@@ -18,7 +18,7 @@ button{font:inherit;font-size:15px;padding:11px 20px;border-radius:22px;border:0
 <div class="r dev"><button id="anc" style="font-size:13px">Anker: …</button></div>
 <div class="r"><button id="sm">−</button><button id="s1">1:1</button><button id="sp">+</button><button id="rl">↺</button><button id="rr">↻</button></div>
 <div class="r"><button id="mL">←</button><button id="mU">↑</button><button id="mD">↓</button><button id="mR">→</button><button id="mB">◂ in</button><button id="mF">uit ▸</button></div></div>
-<div id="bot"><button id="start" style="display:none">Start AR</button><button id="reset" class="alt" style="display:none">Opnieuw plaatsen</button></div></div>
+<div id="bot"><button id="start" style="display:none">Start AR</button><button id="startcam" class="alt" style="display:none">Start AR + camerabeeld</button><button id="reset" class="alt" style="display:none">Opnieuw plaatsen</button></div></div>
 <script type="module">
 import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id),msg=t=>{const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(msg.t);if(typeof placed!=='undefined'&&placed)msg.t=setTimeout(()=>m.style.opacity=0,4500)};
@@ -73,7 +73,7 @@ function planeMesh(p){const pts=p.polygon,sh=new THREE.Shape(pts.map(q=>new THRE
 let frames=0,lastLog=0,grid=[],session=null,hitSrc=null,viewerSp=null,refSp=null,lastHit=null;
 async function boot(sz){
  let ok=false;try{ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar')}catch(e){log('isSessionSupported fout: '+e.message)}log('immersive-ar ondersteund: '+ok);
- if(ok){$('start').style.display='';msg('Tik op Start AR en richt je camera op een muur. Beweeg rustig, zodat de muur herkend wordt.')}
+ if(ok){$('start').style.display='';if(pair)$('startcam').style.display='';msg('Tik op Start AR en richt je camera op een muur. Beweeg rustig, zodat de muur herkend wordt.')}
  else{msg('Deze browser of dit toestel ondersteunt geen WebXR-AR (op iPhone: gebruik de eerste demo). Hieronder een voorbeeld van het model.');preview()}
 }
 function preview(){S.add(model);model.position.set(0,-1.35,-4);cam.position.set(0,0,0);let pl=performance.now();R.setAnimationLoop(()=>{const n=performance.now(),dt=Math.min(.1,(n-pl)/1000);pl=n;model.rotation.y+=.004;if(mixer&&M&&aPlaying){mixer.update(dt);if(act.time>=M.duration-.05)aStop();else aUi()}R.render(S,cam)})}
@@ -82,20 +82,22 @@ async function mkHit(s,sp,ray){for(let k=modeI;k<MODES.length;k++){try{const o={
 async function rebuildHits(s){try{if(hitSrc)hitSrc.cancel();grid.forEach(g=>g.cancel())}catch(e){}mkHit.err=0;modeI=Math.max(0,modeI);hitSrc=await mkHit(s,viewerSp,null);grid=[];
  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const g=await mkHit(s,viewerSp,new XRRay(new DOMPointReadOnly(0,0,0,1),new DOMPointReadOnly(i*.27,j*.33,-1,0)));if(g)grid.push(g)}
  log('hit-test '+MODES[modeI].join('+')+': midden '+(hitSrc?'ok':'NEE')+', raster '+grid.length+'/25');$('mode').textContent='Modus: '+MODES[modeI].join('+')}
-async function openSession(){const dom={domOverlay:{root:$('ov')}};
- const tries=[{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','anchors','plane-detection','depth-sensing','mesh-detection','light-estimation','local-floor','camera-access'],...dom,depthSensing:{usagePreference:['cpu-optimized','gpu-optimized'],dataFormatPreference:['luminance-alpha','float32']}},
+async function openSession(withCam){const dom={domOverlay:{root:$('ov')}};
+ const camTries=[{requiredFeatures:['hit-test','camera-access'],optionalFeatures:['dom-overlay','anchors','plane-detection','local-floor'],...dom},{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','camera-access'],...dom}];
+ const tries=withCam?camTries:[{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','anchors','plane-detection','depth-sensing','mesh-detection','light-estimation','local-floor'],...dom,depthSensing:{usagePreference:['cpu-optimized','gpu-optimized'],dataFormatPreference:['luminance-alpha','float32']}},
  {requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','anchors','plane-detection','local-floor'],...dom},{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],...dom},{requiredFeatures:['hit-test']}];
  for(let n=0;n<tries.length;n++){try{const s=await navigator.xr.requestSession('immersive-ar',tries[n]);log('sessie ok (poging '+(n+1)+')');return s}catch(e){log('sessie poging '+(n+1)+' mislukt: '+(e.message||e.name))}}
  throw new Error('geen AR-sessie mogelijk')}
-async function startAR(){
- const s=await openSession();
+async function startAR(withCam){
+ const s=await openSession(withCam);
  session=s;R.xr.setReferenceSpaceType('local');await R.xr.setSession(s);refSp=R.xr.getReferenceSpace();
  viewerSp=await s.requestReferenceSpace('viewer');await rebuildHits(s);
  const en=s.enabledFeatures||[];log('features: '+en.join(',')+' | raster '+grid.length+' stralen');['hit-test','anchors','plane-detection','depth-sensing','mesh-detection'].forEach(f=>chip({'hit-test':'Richten','anchors':'Vast anker','plane-detection':'Vlakken','depth-sensing':'Diepte','mesh-detection':'Ruimtemodel'}[f],en.includes(f)));
- $('start').style.display='none';$('ov').addEventListener('beforexrselect',e=>e.preventDefault());
- s.addEventListener('select',()=>{if(!placed)placeReq=true});s.addEventListener('end',()=>{session=null;hitSrc=null;reticle.visible=false;msg('AR beëindigd.');$('start').style.display=''});
+ $('start').style.display='none';$('startcam').style.display='none';$('ov').addEventListener('beforexrselect',e=>e.preventDefault());
+ s.addEventListener('select',()=>{if(!placed)placeReq=true});s.addEventListener('end',()=>{session=null;hitSrc=null;reticle.visible=false;msg('AR beëindigd.');$('start').style.display='';if(pair)$('startcam').style.display=''});
  msg('Richt op een muur of de vloer. Groen = plek gevonden. Tik om te plaatsen.');R.setAnimationLoop(frame);log('render-lus gestart')}
-$('start').onclick=async()=>{try{await startAR()}catch(e){log('FOUT: '+(e.message||e));msg('Fout bij starten: '+(e.message||e))}};
+$('start').onclick=async()=>{try{await startAR(false)}catch(e){log('FOUT: '+(e.message||e));msg('Fout bij starten: '+(e.message||e))}};
+$('startcam').onclick=async()=>{try{await startAR(true)}catch(e){log('FOUT: '+(e.message||e));msg('Fout bij starten met camerabeeld: '+(e.message||e));window.link&&window.link.send({t:'camerr',e:'AR met camerabeeld starten mislukt: '+(e.message||e)})}};
 $('ttl').onclick=()=>{_tt++;clearTimeout(window._tr);window._tr=setTimeout(()=>_tt=0,1500);if(_tt>=5){_tt=0;document.body.classList.toggle('debug')}};
 $('eye').onclick=()=>document.body.classList.toggle('clean');
 $('mode').onclick=async()=>{modeI=(modeI+1)%MODES.length;if(session)await rebuildHits(session)};
@@ -136,7 +138,7 @@ function camGrab(f,tm){if(!camOn||!window.link||!session||tm-camLast<350)return;
   const cx=camCv.getContext('2d'),id=cx.createImageData(w,h);for(let y=0;y<h;y++)id.data.set(camBuf.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);cx.putImageData(id,0,0);
   window.link.send({t:'cam',w,h,cw:cam.width,ch:cam.height,img:camCv.toDataURL('image/jpeg',.6),ts:Date.now()})}catch(e){camFail(e.message||e)}}
 function onCmd(m){switch(m.a){case 'play':if(!aPlaying)$('aPlay').click();break;case 'pause':if(aPlaying)aStop();break;case 'go':aGo(m.v);break;case 'step':$(m.v>0?'aNext':'aPrev').click();break;case 'scale':U.s=Math.max(.2,Math.min(20,U.s*m.v));upd();break;case 'scale1':U.s=1;upd();break;case 'yaw':U.yaw+=m.v;upd();break;case 'move':U.x+=m.v[0];U.y+=m.v[1];U.z+=m.v[2];upd();break;case 'reset':if(placed)$('reset').click();break;case 'cam':camOn=!!m.v;camErr='';if(camOn&&!(session&&session.enabledFeatures&&session.enabledFeatures.includes('camera-access'))){camErr=session?'camera-access niet actief in deze AR-sessie':'start eerst AR op de telefoon';window.link&&window.link.send({t:'camerr',e:camErr});camOn=false}break}}
-setInterval(()=>{if(window.link&&M&&act)window.link.send({t:'state',time:+act.time.toFixed(2),playing:aPlaying,placed,anchor:anchorType,pts:wallCnt,scale:U.s,yaw:U.yaw,ar:!!session,cam:camOn?'aan':(camErr||'uit')})},250);
+setInterval(()=>{if(window.link&&M&&act)window.link.send({t:'state',time:+act.time.toFixed(2),playing:aPlaying,placed,anchor:anchorType,pts:wallCnt,scale:U.s,yaw:U.yaw,ar:!!session,cam:camOn?'aan':(camErr||'uit'),cf:!!(session&&session.enabledFeatures&&session.enabledFeatures.includes('camera-access'))})},250);
 function setAst(){const d={oppervlak:' (volgt het vlak)',ruimte:' (vrij in de ruimte)',geen:' (vaste wereldpositie)'};$('ast').textContent='Anker: '+(anchorType||'wordt aangemaakt…')+(d[anchorType]||'');$('anc').textContent='Anker: '+(anchorType||'…')}
 function setAnchor(k){anchorType=k;anchor=k==='geen'?null:anchors[k];hasAnchorM=false;setAst();log('anker gekozen: '+k)}
 $('anc').onclick=()=>{if(!placed)return;const ty=['oppervlak','ruimte','geen'].filter(k=>k==='geen'||anchors[k]);setAnchor(ty[(ty.indexOf(anchorType)+1)%ty.length])};

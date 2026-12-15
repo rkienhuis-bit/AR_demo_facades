@@ -22,6 +22,8 @@ button.main{background:#0b3a6f;color:#fff}.row{display:flex;gap:6px;flex-wrap:wr
 <div id="stat"><small id="dev">Telefoon: –</small><br><small id="rtt">Vertraging: –</small><br><small id="ph">Op de telefoon: –</small></div></div>
 <div class="card"><b>Animatie</b><div class="row"><button id="prev" disabled>◀ stap</button><button id="play" class="main" disabled>▶ Start</button><button id="next" disabled>stap ▶</button></div>
 <div class="row"><input id="sl" type="range" min="0" max="1" step="0.01" value="1" disabled></div></div>
+<div class="card"><b>Camerabeeld van de telefoon</b><div class="row"><button id="cam" disabled>Beeld aan</button><button id="crot" disabled>↻ draai</button><button id="cflip" disabled>⇋ spiegel</button></div>
+<div id="camw" style="width:100%;aspect-ratio:1/1;background:#222;border-radius:8px;margin-top:8px;display:none;overflow:hidden"><img id="camimg" style="width:100%;height:100%;object-fit:contain"></div><small id="camst">Uit. Start eerst AR op de telefoon.</small></div>
 <div class="card"><b>Model op de telefoon</b><div class="row"><button id="sm" disabled>−</button><button id="s1" disabled>1:1</button><button id="sp" disabled>+</button><button id="rl" disabled>↺</button><button id="rr" disabled>↻</button></div>
 <div class="row"><button id="mL" disabled>←</button><button id="mU" disabled>↑</button><button id="mD" disabled>↓</button><button id="mR" disabled>→</button><button id="mB" disabled>in</button><button id="mF" disabled>uit</button></div>
 <div class="row"><button id="rs" disabled>Opnieuw plaatsen</button></div></div>
@@ -31,9 +33,9 @@ import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GL
 const $=id=>document.getElementById(id);
 // ---------- koppeling
 let code=sessionStorage.getItem('ipexcode');if(!code){code=IPEXLink.newCode();sessionStorage.setItem('ipexcode',code)}
-let link=null,n=0,sent={},rtts=[],connected=false,S=null,tS=0,M=null,dragging=false;
+let camOn=false,camN=0,camT=0,camInfo='',camRot=+localStorage.getItem('camrot')||0,camFlip=localStorage.getItem('camflip')==='1',link=null,n=0,sent={},rtts=[],connected=false,S=null,tS=0,M=null,dragging=false;
 function draw(){const url=new URL('webxr.html?pair='+code,location.href).href;$('code').textContent=code;$('url').textContent=url;const q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true})}
-const ctl=['prev','play','next','sl','sm','s1','sp','rl','rr','mL','mU','mD','mR','mB','mF','rs'];
+const ctl=['cam','crot','cflip','prev','play','next','sl','sm','s1','sp','rl','rr','mL','mU','mD','mR','mB','mF','rs'];
 function state(s){connected=s==='verbonden';$('dot').className='dot'+(connected?' on':s==='wachten'||s==='verbinden'?' mid':'');
  $('st').textContent=connected?'Verbonden met de telefoon':s==='wachten'?'Wachten op de telefoon…':s==='verbroken'?'Verbinding verbroken. De telefoon probeert opnieuw.':s;
  ctl.forEach(i=>$(i).disabled=!connected);$('pair').style.display=connected?'none':'';if(!connected){S=null;$('vcap').textContent='Wacht op de telefoon…'}}
@@ -41,7 +43,9 @@ const send=m=>link&&link.send(m);
 function start(){draw();if(link)link.close();link=IPEXLink.host(code,{onState:state,onMsg:m=>{
  if(m.t==='hello')$('dev').innerHTML='Telefoon: '+String(m.ua||'').replace(/[<>&]/g,'').slice(0,60)+(m.xr?' · WebXR':' · geen WebXR');
  else if(m.t==='pong'&&sent[m.n]!=null){const r=performance.now()-sent[m.n];delete sent[m.n];rtts.push(r);if(rtts.length>10)rtts.shift();$('rtt').textContent='Vertraging heen en terug: '+r.toFixed(0)+' ms (gem. '+(rtts.reduce((a,b)=>a+b,0)/rtts.length).toFixed(0)+' ms)'}
- else if(m.t==='state'){S=m;tS=performance.now();statUi()}}})}
+ else if(m.t==='state'){S=m;tS=performance.now();statUi()}
+ else if(m.t==='cam'){if(!camOn)return;camN++;const im=$('camimg');im.src=m.img;$('camw').style.display='block';camInfo=m.w+'×'+m.h+' (telefoon: '+m.cw+'×'+m.ch+')';if(!camT)camT=performance.now()}
+ else if(m.t==='camerr'){camOn=false;$('cam').textContent='Beeld aan';$('camst').textContent='Fout van de telefoon: '+m.e}}})}
 setInterval(()=>{if(link&&connected){const k=++n;sent[k]=performance.now();send({t:'ping',n:k,ts:sent[k]})}},2000);
 $('new').onclick=()=>{code=IPEXLink.newCode();sessionStorage.setItem('ipexcode',code);rtts=[];start()};
 // ---------- 3D spiegel van het model
@@ -70,6 +74,10 @@ function rep(id,msg){const b=$(id);let iv=null;const stop=()=>{clearInterval(iv)
 rep('sp',{t:'cmd',a:'scale',v:1.04});rep('sm',{t:'cmd',a:'scale',v:1/1.04});$('s1').onclick=()=>send({t:'cmd',a:'scale1'});
 rep('rl',{t:'cmd',a:'yaw',v:.03});rep('rr',{t:'cmd',a:'yaw',v:-.03});
 const st=.03;rep('mL',{t:'cmd',a:'move',v:[-st,0,0]});rep('mR',{t:'cmd',a:'move',v:[st,0,0]});rep('mU',{t:'cmd',a:'move',v:[0,st,0]});rep('mD',{t:'cmd',a:'move',v:[0,-st,0]});rep('mB',{t:'cmd',a:'move',v:[0,0,st]});rep('mF',{t:'cmd',a:'move',v:[0,0,-st]});
+function camXf(){$('camimg').style.transform='rotate('+camRot*90+'deg) scaleX('+(camFlip?-1:1)+')'}camXf();
+$('cam').onclick=()=>{camOn=!camOn;$('cam').textContent=camOn?'Beeld uit':'Beeld aan';camN=0;camT=0;send({t:'cmd',a:'cam',v:camOn});$('camst').textContent=camOn?'Wachten op beeld…':'Uit.';if(!camOn)$('camw').style.display='none'};
+$('crot').onclick=()=>{camRot=(camRot+1)%4;localStorage.setItem('camrot',camRot);camXf()};$('cflip').onclick=()=>{camFlip=!camFlip;localStorage.setItem('camflip',camFlip?'1':'0');camXf()};
+setInterval(()=>{if(camOn&&camN&&camT){$('camst').textContent='Live: '+camInfo+' · '+(camN/((performance.now()-camT)/1000)).toFixed(1)+' beelden/s'}},1000);
 $('rs').onclick=()=>send({t:'cmd',a:'reset'});
 start();
 </script></body></html>
